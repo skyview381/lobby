@@ -1,0 +1,1897 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>치아랑치과의원 디스플레이 v11.14</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
+<style>
+  :root {
+    --bg-main: #090d16;
+    --card-bg: #111827;
+    --card-border: #1e293b;
+    --accent-gold: #fbbf24;
+    --accent-blue: #3b82f6;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #000; color: #f8fafc;
+    font-family: 'Pretendard', system-ui, sans-serif;
+    user-select: none;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  /* 16:9 가로 와이드 강제 고정 프레임 */
+  #tvFrame {
+    width: 100vw;
+    height: 56.25vw;
+    max-height: 100vh;
+    max-width: 177.78vh;
+    background: var(--bg-main);
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* 100% 풀화면 배경 동영상 + 우측 20% 반투명 오버레이 레이아웃 */
+  #dashboard {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+  }
+
+  .block {
+    background: rgba(15, 23, 42, 0.62);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: clamp(12px, 1vw, 18px);
+    overflow: hidden;
+    position: relative;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55);
+  }
+
+  /* 1. 메인 동영상 블록 (16:9 전체 화면 100% 풀배경) */
+  #videoBlock {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border-radius: 0;
+    border: none;
+    box-shadow: none;
+    background: #000;
+    z-index: 1;
+  }
+
+  /* 플로팅 오버레이 레이어 (좌상단 공지 + 우상단 날씨 + 하단 2줄 뉴스) */
+  #overlayLayer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 12;
+  }
+  #overlayLayer > .block {
+    pointer-events: auto;
+  }
+  #vid {
+    position: absolute; inset: 0;
+    width: 100%; height: 100%;
+    object-fit: cover;
+    transform: scale(1.01);
+    transform-origin: center center;
+    border: none;
+    z-index: 1;
+  }
+  #ytWrap {
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    width: 100% !important;
+    height: 100% !important;
+    max-width: 100% !important;
+    max-height: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    display: none;
+    pointer-events: auto;
+    z-index: 2;
+    overflow: hidden;
+    background: #000;
+  }
+  #ytWrap > div, #ytWrap iframe {
+    position: absolute !important;
+    top: 50% !important;
+    left: 50% !important;
+    width: 112% !important;
+    height: 112% !important;
+    max-width: none !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    transform: translate(-50%, -50%) !important;
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+  }
+  #msg {
+    position: absolute; inset: 0; display: none;
+    align-items: center; justify-content: center;
+    font-size: clamp(16px, 1.5vw, 26px); color: #cbd5e1; text-align: center;
+    padding: 20px; line-height: 1.5; z-index: 5; background: rgba(0,0,0,0.78);
+  }
+
+  #brandBadge {
+    position: absolute; top: clamp(12px, 1vw, 18px); left: 50%; transform: translateX(-50%); z-index: 25;
+    background: rgba(15, 23, 42, 0.78);
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    padding: clamp(5px, 0.5vw, 8px) clamp(10px, 1vw, 16px);
+    border-radius: 30px;
+    font-size: clamp(12px, 1vw, 17px); font-weight: 800; color: #f8fafc;
+    display: flex; align-items: center; gap: 7px;
+    pointer-events: none;
+    opacity: 0; transition: opacity 0.25s ease;
+  }
+  body.show-hover-ui #brandBadge { opacity: 1; }
+  #brandBadge span.dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: #10b981; box-shadow: 0 0 8px #10b981;
+  }
+
+  /* 현재 재생 중인 파일/유튜브 이름 표시 배지 (호버 시에만 표시) */
+  #nowPlayingBadge {
+    position: absolute; left: clamp(10px, 1vw, 16px); bottom: clamp(138px, 18.5vh, 215px); z-index: 28;
+    background: rgba(15, 23, 42, 0.84);
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    padding: clamp(5px, 0.45vw, 8px) clamp(11px, 1vw, 16px);
+    border-radius: 22px;
+    font-size: clamp(12px, 0.95vw, 16px); font-weight: 700; color: #f8fafc;
+    display: flex; align-items: center; gap: 7px;
+    max-width: 72%;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    pointer-events: none;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+    opacity: 0; transition: opacity 0.25s ease;
+  }
+  body.show-hover-ui #nowPlayingBadge { opacity: 1; }
+  #nowPlayingText {
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    color: #fde047;
+  }
+
+  /* 1. 스카이뷰 공지사항 블록 (왼쪽 상단 플로팅 오버레이) */
+  #noticeBlock {
+    position: absolute;
+    top: clamp(10px, 0.9vw, 16px);
+    left: clamp(10px, 0.9vw, 16px);
+    width: clamp(300px, 26vw, 480px);
+    max-height: clamp(150px, 24vh, 240px);
+    background: linear-gradient(145deg, rgba(51, 38, 14, 0.72) 0%, rgba(23, 20, 13, 0.68) 55%, rgba(17, 24, 39, 0.68) 100%);
+    border: 1.5px solid rgba(251, 191, 36, 0.62);
+    padding: clamp(7px, 0.55vw, 10px) clamp(10px, 0.8vw, 14px);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: clamp(4px, 0.3vw, 6px);
+  }
+  .notice-header {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: clamp(13px, 1.05vw, 18px); font-weight: 800; color: #fbbf24;
+    padding-bottom: clamp(2px, 0.2vw, 4px);
+    border-bottom: 1px solid rgba(251, 191, 36, 0.24);
+  }
+  #noticePageBadge {
+    font-size: clamp(10px, 0.72vw, 12px); font-weight: 700; color: #fde68a;
+    background: rgba(217, 119, 6, 0.32); padding: 1px 7px; border-radius: 10px;
+  }
+  #noticeListContainer {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: clamp(3px, 0.22vw, 5px);
+    overflow: hidden;
+    transition: opacity 0.4s ease;
+    min-height: 0;
+  }
+  #noticeListContainer.fade { opacity: 0; }
+  .notice-card {
+    background: rgba(251, 191, 36, 0.16);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
+    border-left: 3px solid #fbbf24;
+    border-radius: 5px;
+    padding: clamp(3px, 0.25vw, 5px) clamp(7px, 0.5vw, 10px);
+    font-size: clamp(12.5px, 0.98vw, 17px);
+    font-weight: 800;
+    line-height: 1.28;
+    letter-spacing: -0.3px;
+    color: #fef3c7;
+    word-break: keep-all;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    flex-shrink: 0;
+  }
+  .notice-card:nth-child(even) {
+    background: rgba(245, 158, 11, 0.14);
+    border-left-color: #f59e0b;
+  }
+
+  /* 2. 날씨 블록 (우측 상단 플로팅 오버레이) */
+  #weatherBlock {
+    position: absolute;
+    top: clamp(10px, 0.9vw, 16px);
+    right: clamp(10px, 0.9vw, 16px);
+    width: clamp(240px, 19vw, 340px);
+    background: linear-gradient(155deg, rgba(29, 78, 216, 0.68), rgba(15, 23, 42, 0.72) 88%);
+    border-color: rgba(96, 165, 250, 0.45);
+    padding: clamp(6px, 0.5vw, 9px) clamp(9px, 0.75vw, 13px);
+    display: flex;
+    flex-direction: column;
+    gap: clamp(3px, 0.28vw, 5px);
+  }
+  .w-top {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: clamp(10px, 0.78vw, 13px); color: #bfdbfe; font-weight: 600;
+    line-height: 1.1;
+  }
+  #clockDate { color: #e2e8f0; }
+  #clockTime { font-size: clamp(12px, 0.92vw, 16px); font-weight: 800; color: #fff; font-variant-numeric: tabular-nums; }
+  
+  #weatherInner {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(4px, 0.32vw, 6px);
+    transition: opacity 0.45s ease;
+  }
+  #weatherInner.fade { opacity: 0; }
+
+  .w-main {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0;
+  }
+  .w-city-wrap { display: flex; align-items: baseline; gap: 6px; }
+  #wCity { font-size: clamp(15px, 1.25vw, 22px); font-weight: 800; color: #fff; letter-spacing: -0.5px; line-height: 1.1; }
+  #wDesc { font-size: clamp(11px, 0.85vw, 15px); color: #93c5fd; font-weight: 600; line-height: 1.1; }
+  .w-temp-wrap { display: flex; align-items: center; gap: clamp(3px, 0.35vw, 6px); }
+  #wIcon { font-size: clamp(20px, 1.75vw, 31px); line-height: 1; }
+  #wTemp { font-size: clamp(19px, 1.65vw, 29px); font-weight: 800; color: #fde047; letter-spacing: -0.8px; line-height: 1; }
+
+  /* 시간별 날씨 미니 그리드 (슬림 한 줄) */
+  #hourlyBox {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: clamp(3px, 0.28vw, 5px);
+    padding-top: clamp(4px, 0.3vw, 5px);
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+  }
+  .h-slot {
+    background: rgba(15, 23, 42, 0.52);
+    border-radius: 6px;
+    padding: 2px 1px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+  }
+  .h-time { font-size: clamp(9px, 0.68vw, 12px); color: #cbd5e1; font-weight: 600; line-height: 1.05; }
+  .h-icon { font-size: clamp(11px, 0.88vw, 16px); line-height: 1.05; }
+  .h-temp { font-size: clamp(10px, 0.76vw, 13px); color: #fef08a; font-weight: 800; line-height: 1.05; }
+
+  /* 3. 다중 뉴스 블록 (하단 전체 폭 2줄 그리드 배치) */
+  #newsBlock {
+    position: absolute;
+    left: clamp(10px, 0.9vw, 16px);
+    right: clamp(10px, 0.9vw, 16px);
+    bottom: clamp(10px, 0.9vw, 16px);
+    display: flex;
+    flex-direction: column;
+    padding: clamp(6px, 0.48vw, 9px) clamp(10px, 0.8vw, 14px);
+    background: linear-gradient(180deg, rgba(17, 24, 39, 0.68) 0%, rgba(11, 17, 32, 0.74) 100%);
+  }
+  .news-header {
+    display: flex; justify-content: space-between; align-items: center;
+    padding-bottom: clamp(3px, 0.22vw, 5px);
+    margin-bottom: clamp(5px, 0.35vw, 7px);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+    flex-shrink: 0;
+  }
+  .news-title {
+    font-size: clamp(13px, 1.02vw, 18px); font-weight: 800; color: #38bdf8;
+    display: flex; align-items: center; gap: 5px;
+  }
+  #newsPageBadge {
+    font-size: clamp(10.5px, 0.76vw, 13px); font-weight: 700; color: #cbd5e1;
+    background: rgba(30, 41, 59, 0.85); padding: 1px 8px; border-radius: 10px;
+  }
+  #newsListContainer {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: repeat(2, auto);
+    gap: clamp(5px, 0.4vw, 8px) clamp(8px, 0.65vw, 12px);
+    overflow: hidden;
+    transition: opacity 0.45s ease;
+  }
+  #newsListContainer.fade { opacity: 0; }
+  .news-card {
+    background: rgba(15, 23, 42, 0.58);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
+    border-left: 3px solid #0284c7;
+    border-radius: 6px;
+    padding: clamp(5px, 0.36vw, 7px) clamp(8px, 0.6vw, 12px);
+    font-size: clamp(13px, 1.02vw, 17.5px);
+    font-weight: 700;
+    line-height: 1.3;
+    letter-spacing: -0.35px;
+    color: #f8fafc;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .news-card:nth-child(even) { border-left-color: #10b981; }
+
+  /* 하단 슬림 점검 컨트롤 바 */
+  #hoverBar {
+    position: absolute; left: 50%; bottom: clamp(138px, 18.5vh, 215px); transform: translateX(-50%); z-index: 30;
+    background: rgba(15, 23, 42, 0.92); border: 1px solid rgba(255, 255, 255, 0.18);
+    backdrop-filter: blur(10px); border-radius: 30px; padding: 5px 14px;
+    display: flex; align-items: center; gap: 8px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.65);
+    opacity: 0; pointer-events: none; transition: opacity 0.2s ease;
+  }
+  body.show-hover-ui #hoverBar { opacity: 1; pointer-events: auto; }
+
+  .navBtn {
+    background: #374151; border: 1px solid #4b5563; color: #fff; font-size: 13px;
+    width: 30px; height: 30px; border-radius: 50%; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .navBtn:hover { background: #d97706; border-color: #f5a623; }
+  .appBtn {
+    background: #2563eb; border: 1px solid #3b82f6; color: #fff; font-size: 12px;
+    font-weight: 700; padding: 5px 10px; border-radius: 14px; cursor: pointer; white-space: nowrap;
+  }
+  #quickList {
+    display: flex; align-items: center; gap: 5px; overflow-x: auto;
+    max-width: 48vw; scrollbar-width: none; padding: 2px 0;
+  }
+  #quickList::-webkit-scrollbar { display: none; }
+  .q-item {
+    padding: 4px 10px; background: rgba(31, 41, 55, 0.85); border: 1px solid #4b5563;
+    border-radius: 14px; font-size: 12px; cursor: pointer; white-space: nowrap; color: #cbd5e1;
+  }
+  .q-item.active { background: #d97706; color: #fff; font-weight: 700; border-color: #fbbf24; }
+
+  /* 진단 상태 */
+  #diag {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    top: clamp(50px, 4.4vw, 66px);
+    z-index: 25;
+    background: rgba(15, 23, 42, 0.84);
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 10px;
+    padding: 6px 12px;
+    font-size: clamp(11px, 0.85vw, 14px);
+    line-height: 1.45;
+    max-width: 38vw;
+    pointer-events: none;
+    opacity: 0; transition: opacity 0.25s ease;
+  }
+  body.show-hover-ui #diag:not(.hide) { opacity: 1; }
+  #diag.hide { display: none; }
+  .ok { color: #6ee7a0; } .bad { color: #ff8a8a; } .wait { color: #ffd479; }
+
+  /* 설정 호버 아이콘 (우측 상단 날씨 블록과 겹치지 않도록 우상단 날씨 박스 아래 또는 좌측 상단 여백 배치) */
+  #gear {
+    position: absolute;
+    left: clamp(322px, 27.5vw, 505px);
+    top: clamp(12px, 1vw, 18px);
+    z-index: 40;
+    width: 42px; height: 42px; border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    background: rgba(15, 23, 42, 0.88);
+    backdrop-filter: blur(8px);
+    color: #fff; font-size: 20px;
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0; pointer-events: none; cursor: pointer;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+    transition: opacity 0.25s ease, transform 0.2s ease, background 0.2s ease;
+  }
+  body.show-hover-ui #gear, #gear:hover, #gear:focus {
+    opacity: 1;
+    pointer-events: auto;
+    background: #d97706;
+    border-color: #fbbf24;
+    transform: scale(1.06);
+    outline: 2px solid #fbbf24;
+  }
+
+  /* 설정 모달 */
+  #modal {
+    position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.88);
+    display: none; align-items: center; justify-content: center;
+  }
+  #modal.open { display: flex; }
+  .panel {
+    background: #111827; border: 1px solid #334155; border-radius: 16px;
+    width: min(880px, 92vw); max-height: 90vh; overflow-y: auto; padding: 22px; font-size: 17px;
+  }
+  .panel h2 { color: #fbbf24; margin-bottom: 14px; font-size: 24px; }
+  .panel h3 { margin: 20px 0 8px; font-size: 18px; color: #cbd5e1; }
+  .row { display: flex; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+  input[type=text], select {
+    flex: 1; background: #1f2937; border: 1px solid #475569; color: #fff;
+    border-radius: 8px; padding: 9px 12px; font-size: 17px; font-family: inherit;
+    min-width: 180px;
+  }
+  button, input, select, textarea, label.cityLabel { outline: none; }
+  button:focus, input:focus, select:focus, textarea:focus, label.cityLabel:focus-within {
+    outline: 3px solid #f5a623 !important;
+    border-color: #f5a623 !important;
+    background-color: #2d3748 !important;
+  }
+  button {
+    font-family: inherit; font-size: 16px; border: 0; border-radius: 8px;
+    padding: 9px 14px; background: #d97706; color: #fff; font-weight: 700; cursor: pointer;
+  }
+  button.del { background: #374151; padding: 5px 11px; }
+  button.big { background: #2563eb; padding: 12px 18px; font-size: 18px; }
+  button.sub { background: #059669; padding: 12px 16px; font-size: 16px; }
+  button.purple { background: #7c3aed; padding: 12px 16px; font-size: 16px; }
+  button.preset { background: #0f766e; border: 1px solid #14b8a6; font-size: 14px; padding: 7px 12px; }
+  button.preset:hover { background: #115e59; }
+  .item {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    background: #1f2937; border-radius: 8px; padding: 7px 11px; margin-bottom: 6px;
+  }
+  .item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+  .item small { color: #94a3b8; margin-left: 6px; }
+  .cities label { display: inline-flex; align-items: center; gap: 6px; margin: 4px 12px 4px 0; padding: 4px 8px; border-radius: 6px; cursor: pointer; }
+  .cities input { width: 18px; height: 18px; }
+  .hint { color: #94a3b8; font-size: 14px; margin-top: 5px; line-height: 1.45; }
+  .foot { display: flex; justify-content: space-between; align-items: center; margin-top: 18px; gap: 10px; flex-wrap: wrap; }
+  .foot-btns { display: flex; gap: 8px; align-items: center; }
+  input[type=range] { width: 100%; height: 22px; }
+  #filePick { display: none; }
+</style>
+</head>
+<body>
+
+<div id="tvFrame">
+  <div id="dashboard">
+    <!-- 1. 메인 동영상 블록 (좌측 80%) -->
+    <section class="block" id="videoBlock">
+      <div id="brandBadge"><span class="dot"></span> <span id="brandText">CHIARANG DENTAL</span></div>
+      <div id="diag"></div>
+      <button id="gear" title="설정 (리모컨 OK)" tabindex="0">⚙</button>
+      <video id="vid" muted playsinline webkit-playsinline disablepictureinpicture autoplay preload="auto"></video>
+      <div id="ytWrap" style="position:absolute;inset:0;display:none;z-index:2;"></div>
+      <div id="msg"></div>
+
+      <!-- 현재 재생 중인 파일명 / 유튜브 이름 상시 표시 -->
+      <div id="nowPlayingBadge" style="display:none;">
+        <span id="nowPlayingIcon">🎬</span>
+        <span id="nowPlayingText">재생 대기 중...</span>
+      </div>
+
+      <div id="hoverBar">
+        <button id="navPrev" class="navBtn" title="이전 영상">◀</button>
+        <div id="quickList"></div>
+        <button id="navNext" class="navBtn" title="다음 영상">▶</button>
+        <button id="vlcBtn" class="appBtn" title="VLC 플레이어로 재생">▶ VLC 앱</button>
+      </div>
+    </section>
+
+    <!-- 우측 반투명 오버레이 패널 (공지사항 + 날씨 + 실시간 뉴스) -->
+    <div id="overlayLayer">
+    <!-- 1. 스카이뷰 공지사항 블록 (우측 최상단, 넓게 강조 배치) -->
+    <section class="block" id="noticeBlock">
+      <div class="notice-header">
+        <span id="noticeTitleText">📢 치아랑치과의원 공지사항</span>
+        <span id="noticePageBadge">1 / 1</span>
+      </div>
+      <div id="noticeListContainer"><div class="notice-card">치아랑치과의원에 오신 것을 환영합니다.</div></div>
+    </section>
+
+    <!-- 2. 날씨 블록 (우측 2번째, 슬림 & 컴팩트 구성) -->
+    <section class="block" id="weatherBlock">
+      <div class="w-top">
+        <span id="clockDate">--월 --일 (-)</span>
+        <span id="clockTime">--:--</span>
+      </div>
+      <div id="weatherInner">
+        <div class="w-main">
+          <div class="w-city-wrap">
+            <div id="wCity">서울</div>
+            <div id="wDesc">날씨 확인중</div>
+          </div>
+          <div class="w-temp-wrap">
+            <span id="wIcon">☀️</span>
+            <span id="wTemp">--℃</span>
+          </div>
+        </div>
+        <div id="hourlyBox">
+          <div class="h-slot"><span class="h-time">--시</span><span class="h-icon">☀️</span><span class="h-temp">--°</span></div>
+          <div class="h-slot"><span class="h-time">--시</span><span class="h-icon">☀️</span><span class="h-temp">--°</span></div>
+          <div class="h-slot"><span class="h-time">--시</span><span class="h-icon">☀️</span><span class="h-temp">--°</span></div>
+          <div class="h-slot"><span class="h-time">--시</span><span class="h-icon">☀️</span><span class="h-temp">--°</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. 다중 뉴스 블록 (우측 하단 20%) -->
+    <section class="block" id="newsBlock">
+      <div class="news-header">
+        <div class="news-title">📰 실시간 뉴스</div>
+        <div id="newsPageBadge">1 / 1</div>
+      </div>
+      <div id="newsListContainer">
+        <div class="news-card">최신 실시간 뉴스를 불러오는 중입니다...</div>
+      </div>
+    </section>
+    </div>
+  </div>
+</div>
+
+<!-- 설정 모달 -->
+<div id="modal"><div class="panel" id="modalPanel">
+  <h2>⚙ <span id="modalBuildingTitle">치아랑치과의원</span> 디스플레이 설정 (v11.14)</h2>
+
+  <h3>🏥 병원 / 건물 이름 설정</h3>
+  <div class="row">
+    <input type="text" id="buildingNameInput" placeholder="예: 치아랑치과의원" tabindex="0">
+  </div>
+
+  <h3>▶️ 유튜브 풍경 영상 관리 (주소만 넣으면 자동 재생!)</h3>
+  <div class="row">
+    <input type="text" id="ytInput" placeholder="유튜브 주소 붙여넣기 (예: https://youtu.be/... 또는 ID)" tabindex="0">
+    <button id="ytAdd" tabindex="0">유튜브 추가</button>
+    <button id="ytPresetBtn" class="preset" tabindex="0">✨ 추천 4K 풍경 일괄추가</button>
+  </div>
+  <div class="row" style="margin-top:6px;">
+    <select id="ytQualitySelect" tabindex="0">
+      <option value="highres">4K / 2160p (초고화질 - 프리미엄/지원영상)</option>
+      <option value="hd1440">1440p (QHD 고화질)</option>
+      <option value="hd1080">1080p (Full HD - 추천)</option>
+      <option value="hd720">720p (HD - 저사양/버퍼링 완화)</option>
+      <option value="large">480p (SD - 일반)</option>
+    </select>
+  </div>
+  <div id="ytList" style="margin-top:8px;"></div>
+  <div class="hint" id="ytEnvHint">
+    ✅ <b>주소만 추가하면 바로 재생됩니다:</b> 일반 유튜브 주소(youtu.be, watch?v=, live, shorts, 영상ID)를 넣으면 자동으로 임베드 변환되어 재생되며, 최대 재생 시간 제한 없이 영상이 끝날 때까지 재생되며, 다음 영상으로 넘어가지 않습니다.
+  </div>
+
+  <h3>🎬 USB / 로컬 동영상 관리 (선택사항)</h3>
+  <div class="row">
+    <button class="big" id="pickBtn" tabindex="0">📁 USB 동영상 선택</button>
+    <input type="text" id="vidInput" placeholder="MP4 파일명 또는 웹 동영상 URL 입력 (유튜브 주소도 자동 인식)" tabindex="0">
+    <button id="vidAdd" tabindex="0">추가</button>
+  </div>
+  <div style="margin-bottom:8px;">
+    <input type="text" id="serverUrlInput" placeholder="로컬 서버 기본 주소 (선택사항, 예: http://localhost:8080/)" tabindex="0">
+  </div>
+  <input type="file" id="filePick" accept="video/*,.mp4,.m4v,.webm,.mov,.mkv" multiple>
+  <div id="unifiedVidList" style="margin-top:8px"></div>
+  <div class="hint" id="storageHint">USB 동영상(MP4)을 선택하면 브라우저 저장소에 기억되어 유튜브와 함께 순환 재생됩니다.</div>
+
+  <h3>📢 치아랑치과의원 공지사항 관리 (좌측 상단 표시, 한 줄에 1건씩)</h3>
+  <textarea id="noticeInput" rows="3" style="width:100%;background:#1f2937;border:1px solid #475569;color:#fff;border-radius:8px;padding:9px 12px;font-size:17px;font-family:inherit" placeholder="예: 진료시간 안내: 평일 09:30~18:30 / 토요일 09:30~14:00&#10;예약 및 문의: 02-869-7528" tabindex="0"></textarea>
+  <div class="hint">한 화면에 여러 공지사항이 함께 표시되며, 공지가 늘어나 한 화면을 넘기면 10초마다 다음 페이지로 전환됩니다.</div>
+
+  <h3>📰 뉴스 RSS 주소 목록</h3>
+  <div class="row">
+    <input type="text" id="newsUrlInput" placeholder="https://..." tabindex="0">
+    <button id="newsUrlAdd" tabindex="0">추가</button>
+  </div>
+  <div id="newsUrlList"></div>
+
+  <h3>✍ 직접 입력 뉴스 (한 줄에 하나씩 입력)</h3>
+  <textarea id="newsManual" rows="3" style="width:100%;background:#1f2937;border:1px solid #475569;color:#fff;border-radius:8px;padding:9px 12px;font-size:17px;font-family:inherit" placeholder="RSS 수신 불가 시 표시할 주요 안내나 뉴스를 한 줄씩 입력하세요." tabindex="0"></textarea>
+
+  <h3>⏱ 화면 전환 주기 (유튜브 / 뉴스 / 날씨)</h3>
+  <div style="margin-bottom:10px;">
+    <input type="range" id="newsInterval" min="10" max="60" step="5" tabindex="0">
+    <div class="hint">뉴스 전환: 현재 <b id="newsIntervalVal"></b>초마다 다음 뉴스 묶음으로 전환</div>
+  </div>
+  <div>
+    <input type="range" id="weatherInterval" min="5" max="40" step="5" tabindex="0">
+    <div class="hint">날씨 지역 전환: 현재 <b id="weatherIntervalVal"></b>초마다 다음 지역 날씨로 전환</div>
+  </div>
+
+  <h3>🌤 날씨 표시 지역 (체크 후 [저장하고 닫기] 클릭 시 즉시 반영)</h3>
+  <div class="cities" id="cityBox"></div>
+
+  <div class="hint" id="cfgMsg" style="margin-top:14px;">설정 백업/불러오기: config.js 파일을 읽어 기존 유튜브 및 동영상 목록을 한 번에 가져올 수 있습니다.</div>
+  <textarea id="exportBox" rows="6" readonly style="display:none;width:100%;margin-top:8px;background:#0b1220;border:1px solid #475569;color:#9fe3b0;border-radius:8px;padding:10px 12px;font-size:13px;font-family:monospace" tabindex="0"></textarea>
+
+  <div class="foot">
+    <div class="foot-btns">
+      <button id="exportBtn" class="sub" tabindex="0">💾 설정 내보내기</button>
+      <button id="importBtn" class="purple" tabindex="0">📂 config.js 불러오기</button>
+    </div>
+    <button id="closeBtn" class="big" tabindex="0">저장하고 닫기</button>
+  </div>
+</div></div>
+
+<script src="config.js"></script>
+<script>
+/* ========== 기본값 및 상태 관리 ========== */
+var VERSION = 'v11.14';
+var DEFAULT_YT_WRAPPER = 'https://skyview381.github.io/lobby/yt.html';
+var CFG_URL = 'https://skyview381.github.io/lobby/config.js';
+var YT_TIMEOUT_SEC = 20; // 유튜브 20초 재생 대기 및 무응답 감시
+
+var DEFAULT_RSS_LIST = [
+  'https://news.google.com/rss?hl=ko&gl=KR&ceid=KR:ko',
+  'https://news.google.com/rss/headlines/section/topic/NATION?hl=ko&gl=KR&ceid=KR:ko',
+  'https://news.google.com/rss/headlines/section/topic/BUSINESS?hl=ko&gl=KR&ceid=KR:ko',
+  'https://news.google.com/rss/headlines/section/topic/TECHNOLOGY?hl=ko&gl=KR&ceid=KR:ko',
+  'https://news.google.com/rss/headlines/section/topic/WORLD?hl=ko&gl=KR&ceid=KR:ko',
+  'https://news.google.com/rss/headlines/section/topic/SCIENCE?hl=ko&gl=KR&ceid=KR:ko',
+  'https://news.google.com/rss/headlines/section/topic/HEALTH?hl=ko&gl=KR&ceid=KR:ko',
+  'https://news.google.com/rss/headlines/section/topic/SPORTS?hl=ko&gl=KR&ceid=KR:ko',
+  'https://www.yna.co.kr/rss/news.xml',
+  'https://www.yna.co.kr/rss/economy.xml',
+  'https://www.yna.co.kr/rss/society.xml',
+  'https://rss.sbs.co.kr/news/SectionRssFeed.do?sectionId=01&plink=RSSREADER',
+  'https://rss.sbs.co.kr/news/SectionRssFeed.do?sectionId=02&plink=RSSREADER',
+  'https://www.mk.co.kr/rss/30000001/',
+  'https://www.hankyung.com/feed/all-news'
+];
+
+/* 외부 삽입(Embed) 차단 없는 검증된 4K 자연·풍경 추천 유튜브 목록 */
+var RECOMMENDED_SCENIC_YOUTUBE = [
+  'https://youtu.be/VRwzDg8SpBs',
+  'https://youtu.be/n9LgeoJE4EI',
+  'https://youtu.be/bdczXoAXhn8',
+  'https://youtu.be/_rNL4HFLp4U',
+  'https://youtu.be/-oUp369s10g',
+  'https://youtu.be/VGkoaHyVUdg',
+  'https://youtu.be/9heVLE7GOsE',
+  'https://youtu.be/sZKzw0s8O9o'
+];
+
+var CITIES = {
+  seoul:{n:"서울",la:37.5665,lo:126.9780}, incheon:{n:"인천",la:37.4563,lo:126.7052},
+  daejeon:{n:"대전",la:36.3504,lo:127.3845}, gwangju:{n:"광주",la:35.1595,lo:126.8526},
+  daegu:{n:"대구",la:35.8714,lo:128.6014}, busan:{n:"부산",la:35.1796,lo:129.0756},
+  jeju:{n:"제주",la:33.4996,lo:126.5312}
+};
+
+var KEY = 'chiarang_display_v11_14';
+function load(){
+  try {
+    return JSON.parse(localStorage.getItem(KEY))
+      || JSON.parse(localStorage.getItem('lobby_display_v11_12'))
+      || JSON.parse(localStorage.getItem('lobby_display_v11_11'))
+      || JSON.parse(localStorage.getItem('lobby_display_v11_10'))
+      || JSON.parse(localStorage.getItem('lobby_display_v11_9'))
+      || JSON.parse(localStorage.getItem('lobby_display_v11_8'))
+      || JSON.parse(localStorage.getItem('lobby_display_v11_7'))
+      || JSON.parse(localStorage.getItem('lobby_display_v11_6'))
+      || JSON.parse(localStorage.getItem('lobby_display_v11_5'))
+      || JSON.parse(localStorage.getItem('lobby_display_v11_4'))
+      || JSON.parse(localStorage.getItem('lobby_display_v11_3'))
+      || JSON.parse(localStorage.getItem('lobby_display_v11_2'))
+      || JSON.parse(localStorage.getItem('lobby_display_v11_1'))
+      || JSON.parse(localStorage.getItem('lobby_display_v11_0'))
+      || JSON.parse(localStorage.getItem('lobby_display_v10_3'))
+      || JSON.parse(localStorage.getItem('lobby_display_v9_8'))
+      || {};
+  } catch(e){ return {}; }
+}
+var saved = load();
+
+var v19Saved = {};
+try { v19Saved = JSON.parse(localStorage.getItem('skyview_display_v19')) || {}; } catch(e){}
+
+var state = {
+  buildingName: saved.buildingName || '치아랑치과의원',
+  serverUrl: saved.serverUrl || 'http://localhost:8080/',
+  videos: saved.videos || v19Saved.videos || [],
+  youtube: (saved.youtube && saved.youtube.length)
+    ? saved.youtube
+    : ((v19Saved.youtube && v19Saved.youtube.length) ? v19Saved.youtube : RECOMMENDED_SCENIC_YOUTUBE.slice()),
+  ytQuality: saved.ytQuality || 'highres',
+  ytWrapper: saved.ytWrapper || DEFAULT_YT_WRAPPER,
+  ytMinutes: saved.ytMinutes || v19Saved.ytMinutes || 10,
+  cfgStamp: saved.cfgStamp || '',
+  newsInterval: saved.newsInterval || 25,
+  weatherInterval: saved.weatherInterval || 15,
+  cities: (saved.cities && saved.cities.length) ? saved.cities : Object.keys(CITIES),
+  newsRssList: (saved.newsRssList && saved.newsRssList.length > 4) ? saved.newsRssList : DEFAULT_RSS_LIST.slice(),
+  manualNews: saved.manualNews || v19Saved.manualNews || '',
+  notices: saved.notices || '치아랑치과의원에 오신 것을 환영합니다.\n예약 및 진료 문의: 02-869-7528'
+};
+
+function persist(){ try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e){} }
+function esc(s){ return String(s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function $(id){ return document.getElementById(id); }
+function fmtSize(n){ return n >= 1073741824 ? (n/1073741824).toFixed(1) + 'GB' : Math.round(n/1048576) + 'MB'; }
+
+function resolveVideoUrl(src) {
+  if (!src) return '';
+  if (src.indexOf('http://') === 0 || src.indexOf('https://') === 0 || src.indexOf('ftp://') === 0 || src.indexOf('blob:') === 0) {
+    return src;
+  }
+  var base = state.serverUrl.trim();
+  if (base.charAt(base.length - 1) !== '/') base += '/';
+  return base + src;
+}
+
+function applyConfig(cfg, force){
+  if(!cfg || typeof cfg !== 'object') return false;
+  var stamp = cfg.updated ? String(cfg.updated) : JSON.stringify(cfg);
+  if(!force && stamp === state.cfgStamp) return false;
+  
+  if(cfg.buildingName) { state.buildingName = cfg.buildingName; syncBuildingNameUI(); }
+  if(cfg.videos && cfg.videos.length !== undefined) state.videos = cfg.videos.slice();
+  if(cfg.youtube && cfg.youtube.length) state.youtube = cfg.youtube.slice();
+  if(cfg.ytQuality) state.ytQuality = cfg.ytQuality;
+  if(cfg.ytWrapper) state.ytWrapper = cfg.ytWrapper;
+  if(cfg.ytMinutes) state.ytMinutes = cfg.ytMinutes;
+  if(force && cfg.cities && cfg.cities.length) state.cities = cfg.cities.slice();
+  if(cfg.newsRssList && cfg.newsRssList.length) state.newsRssList = cfg.newsRssList.slice();
+  if(cfg.manualNews !== undefined) state.manualNews = cfg.manualNews;
+  if(cfg.notices !== undefined) state.notices = cfg.notices;
+  state.cfgStamp = stamp; persist();
+  return true;
+}
+if(window.SKYVIEW_CONFIG) applyConfig(window.SKYVIEW_CONFIG, false);
+
+function syncBuildingNameUI() {
+  var bName = (state.buildingName || '치아랑치과의원').trim() || '치아랑치과의원';
+  document.title = bName + ' 디스플레이 ' + VERSION;
+  var nt = $('noticeTitleText');
+  if (nt) nt.textContent = '📢 ' + bName + ' 공지사항';
+  var mt = $('modalBuildingTitle');
+  if (mt) mt.textContent = bName;
+  var bt = $('brandText');
+  if (bt) bt.textContent = (bName === '치아랑치과의원') ? 'CHIARANG DENTAL' : bName;
+}
+
+/* ========== 현재 날짜 / 시계 업데이트 ========== */
+function updateClock() {
+  var now = new Date();
+  var days = ['일','월','화','수','목','금','토'];
+  var m = now.getMonth() + 1;
+  var d = now.getDate();
+  var day = days[now.getDay()];
+  var hh = String(now.getHours()).padStart(2, '0');
+  var mm = String(now.getMinutes()).padStart(2, '0');
+  $('clockDate').textContent = m + '월 ' + d + '일 (' + day + ')';
+  $('clockTime').textContent = hh + ':' + mm;
+}
+syncBuildingNameUI();
+updateClock();
+setInterval(updateClock, 10000);
+
+/* ========== 진단 패널 ========== */
+var diagState = {};
+function setStatus(k, text, cls){ diagState[k] = {t:text, c:cls}; renderDiag(); }
+function renderDiag(){
+  var h = '<b>' + esc(state.buildingName || '치아랑치과의원') + ' ' + VERSION + '</b><br>';
+  ['날씨','뉴스','영상'].forEach(function(k){
+    if(diagState[k]) h += k + ': <span class="' + diagState[k].c + '">' + esc(diagState[k].t) + '</span><br>';
+  });
+  $('diag').innerHTML = h;
+}
+setTimeout(function(){
+  var bad = Object.keys(diagState).some(function(k){ return diagState[k].c !== 'ok'; });
+  if(!bad) $('diag').classList.add('hide');
+}, 45000);
+
+/* ========== 네트워크 도우미 ========== */
+function httpGet(url, timeoutMs){
+  return new Promise(function(resolve, reject){
+    var x = new XMLHttpRequest();
+    x.open('GET', url, true);
+    x.timeout = timeoutMs || 10000;
+    x.onload = function(){ if(x.status >= 200 && x.status < 300) resolve(x.responseText); else reject(new Error('HTTP ' + x.status)); };
+    x.onerror = function(){ reject(new Error('접속 차단/오프라인')); };
+    x.ontimeout = function(){ reject(new Error('시간 초과')); };
+    x.send();
+  });
+}
+
+function jsonp(url, timeoutMs){
+  return new Promise(function(resolve, reject){
+    var cb = '__jp' + Math.floor(Math.random() * 1e9), s = document.createElement('script'), done = false;
+    function end(){ done = true; try { delete window[cb]; } catch(e){ window[cb] = undefined; } if(s.parentNode) s.parentNode.removeChild(s); }
+    window[cb] = function(d){ if(done) return; end(); resolve(d); };
+    s.onerror = function(){ if(done) return; end(); reject(new Error('스크립트 차단')); };
+    setTimeout(function(){ if(done) return; end(); reject(new Error('시간 초과')); }, timeoutMs || 10000);
+    s.src = url + (url.indexOf('?') >= 0 ? '&' : '?') + 'callback=' + cb;
+    document.head.appendChild(s);
+  });
+}
+
+/* ========== 스카이뷰 공지사항 다건 표시 및 페이지 전환 ========== */
+var noticePageIdx = 0, noticeTimer = null, noticesPerPage = 3;
+function getNoticeList() {
+  var list = (state.notices || '').split(/\r?\n/).map(function(s){ return s.trim(); }).filter(function(s){ return s; });
+  return list.length ? list : ['치아랑치과의원에 오신 것을 환영합니다.'];
+}
+function calcNoticesPerPage() {
+  var container = $('noticeListContainer');
+  if (!container || !container.clientHeight) return 3;
+  var h = container.clientHeight;
+  var estCardH = Math.max(44, Math.min(64, h / 3));
+  return Math.max(2, Math.min(6, Math.floor(h / estCardH)));
+}
+function renderNoticePage(animate) {
+  var list = getNoticeList();
+  var container = $('noticeListContainer');
+  var badge = $('noticePageBadge');
+  $('noticeBlock').style.display = 'flex';
+
+  noticesPerPage = calcNoticesPerPage();
+  var totalPages = Math.max(1, Math.ceil(list.length / noticesPerPage));
+  if (noticePageIdx >= totalPages) noticePageIdx = 0;
+
+  var start = noticePageIdx * noticesPerPage;
+  var slice = list.slice(start, start + noticesPerPage);
+  var html = slice.map(function(txt) {
+    return '<div class="notice-card">' + esc(txt) + '</div>';
+  }).join('');
+
+  if (!animate) {
+    container.innerHTML = html;
+    badge.textContent = (noticePageIdx + 1) + ' / ' + totalPages;
+    container.classList.remove('fade');
+    return;
+  }
+
+  container.classList.add('fade');
+  setTimeout(function() {
+    var curList = getNoticeList();
+    var curPerPage = calcNoticesPerPage();
+    var curTotalPages = Math.max(1, Math.ceil(curList.length / curPerPage));
+    if (noticePageIdx >= curTotalPages) noticePageIdx = 0;
+    var curStart = noticePageIdx * curPerPage;
+    var curSlice = curList.slice(curStart, curStart + curPerPage);
+    container.innerHTML = curSlice.map(function(txt) {
+      return '<div class="notice-card">' + esc(txt) + '</div>';
+    }).join('');
+    badge.textContent = (noticePageIdx + 1) + ' / ' + curTotalPages;
+    container.classList.remove('fade');
+  }, 300);
+}
+function renderNotices() {
+  noticePageIdx = 0;
+  renderNoticePage(false);
+
+  if (noticeTimer) clearInterval(noticeTimer);
+  var list = getNoticeList();
+  noticesPerPage = calcNoticesPerPage();
+  var totalPages = Math.max(1, Math.ceil(list.length / noticesPerPage));
+  if (totalPages > 1) {
+    noticeTimer = setInterval(function() {
+      var curList = getNoticeList();
+      var curPerPage = calcNoticesPerPage();
+      var curTotalPages = Math.max(1, Math.ceil(curList.length / curPerPage));
+      if (curTotalPages > 1) {
+        noticePageIdx = (noticePageIdx + 1) % curTotalPages;
+        renderNoticePage(true);
+      } else {
+        noticePageIdx = 0;
+        renderNoticePage(false);
+      }
+    }, 10000);
+  }
+}
+
+/* ========== 다중 뉴스 블록 렌더링 ========== */
+var NEWS_CACHE = 'lobby_news_cache_v9';
+var newsItems = [];
+var newsPageIdx = 0;
+var NEWS_PER_PAGE = 6;
+var newsRotateTimer = null;
+
+function calcNewsPerPage() {
+  return 6; // 하단 3열 x 2줄 = 한 화면 6건 고정 표시
+}
+
+function cleanTitle(t){ 
+  if(!t) return '';
+  return String(t)
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/<[^>]+>/g, '')
+    .replace(/\s+-\s+[^-]+$/, '')
+    .trim(); 
+}
+
+function parseXmlTitles(xmlText){
+  var out = [];
+  try {
+    var xml = new DOMParser().parseFromString(xmlText, 'text/xml');
+    var items = xml.querySelectorAll('item > title, entry > title');
+    for(var i = 0; i < items.length; i++){
+      var txt = cleanTitle(items[i].textContent);
+      if(txt && txt.length > 3) out.push(txt);
+    }
+  } catch(e){}
+  return out;
+}
+
+function fetchSingleRss(rssUrl) {
+  var cleanUrl = rssUrl + (rssUrl.indexOf('?') >= 0 ? '&' : '?') + '_t=' + Date.now();
+  var enc = encodeURIComponent(cleanUrl);
+
+  var routes = [
+    function(){
+      return httpGet('https://api.rss2json.com/v1/api.json?rss_url=' + enc).then(function(t){
+        var d = JSON.parse(t);
+        if(d.status !== 'ok' || !d.items) throw new Error('rss2json 실패');
+        return d.items.map(function(i){ return cleanTitle(i.title); });
+      });
+    },
+    function(){ return httpGet('https://api.allorigins.win/raw?url=' + enc).then(parseXmlTitles); },
+    function(){ return jsonp('https://api.allorigins.win/get?url=' + enc).then(function(d){ return parseXmlTitles(d.contents); }); }
+  ];
+
+  function tryNext(idx) {
+    if (idx >= routes.length) return Promise.reject(new Error('수신 실패'));
+    return routes[idx]().then(function(titles){
+      if (!titles || titles.length === 0) throw new Error('제목 없음');
+      return titles;
+    }).catch(function(){ return tryNext(idx + 1); });
+  }
+
+  return tryNext(0);
+}
+
+function fitNewsCardsIntoContainer(container, startIdx) {
+  if (!newsItems.length) return 1;
+  var count = Math.min(6, newsItems.length);
+  container.innerHTML = '';
+  for (var i = 0; i < count; i++) {
+    var title = newsItems[(startIdx + i) % newsItems.length];
+    var card = document.createElement('div');
+    card.className = 'news-card';
+    card.textContent = title;
+    container.appendChild(card);
+  }
+  return count;
+}
+
+function renderNewsPage() {
+  var container = $('newsListContainer');
+  if (!newsItems.length) return;
+
+  var estPerPage = calcNewsPerPage();
+  var totalPages = Math.max(1, Math.ceil(newsItems.length / estPerPage));
+  if (newsPageIdx >= totalPages) newsPageIdx = 0;
+
+  container.classList.add('fade');
+  setTimeout(function() {
+    var curEst = calcNewsPerPage();
+    var curTotalPages = Math.max(1, Math.ceil(newsItems.length / curEst));
+    if (newsPageIdx >= curTotalPages) newsPageIdx = 0;
+    var start = (newsPageIdx * curEst) % newsItems.length;
+    var shown = fitNewsCardsIntoContainer(container, start);
+    NEWS_PER_PAGE = shown;
+    $('newsPageBadge').textContent = (newsPageIdx + 1) + ' / ' + curTotalPages;
+    container.classList.remove('fade');
+  }, 300);
+}
+
+function startNewsRotation() {
+  if (newsRotateTimer) clearInterval(newsRotateTimer);
+  newsRotateTimer = setInterval(function() {
+    var totalPages = Math.max(1, Math.ceil(newsItems.length / NEWS_PER_PAGE));
+    if (totalPages > 1) {
+      newsPageIdx = (newsPageIdx + 1) % totalPages;
+      renderNewsPage();
+    }
+  }, state.newsInterval * 1000);
+}
+
+function setNewsList(list) {
+  newsItems = list;
+  newsPageIdx = 0;
+  renderNewsPage();
+  startNewsRotation();
+}
+
+window.addEventListener('resize', function() {
+  if (newsItems.length) renderNewsPage();
+  renderNoticePage(false);
+});
+
+function updateNews(){
+  var rssList = state.newsRssList.length > 0 ? state.newsRssList : DEFAULT_RSS_LIST;
+  setStatus('뉴스', '최신 뉴스 수신 중...', 'wait');
+
+  return Promise.allSettled(rssList.map(function(url){ return fetchSingleRss(url); }))
+  .then(function(results){
+    var allTitles = [];
+    results.forEach(function(r){
+      if (r.status === 'fulfilled' && Array.isArray(r.value)) {
+        allTitles = allTitles.concat(r.value);
+      }
+    });
+
+    if (allTitles.length === 0) throw new Error('실시간 뉴스 없음');
+
+    var uniq = allTitles.filter(function(t, i, a){ return t && t.length > 3 && a.indexOf(t) === i; });
+    uniq.sort(function(){ return Math.random() - 0.5; });
+    uniq = uniq.slice(0, 80);
+
+    try { localStorage.setItem(NEWS_CACHE, JSON.stringify(uniq)); } catch(e){}
+    setNewsList(uniq);
+    setStatus('뉴스', '정상 (' + uniq.length + '건)', 'ok');
+  })
+  .catch(function(){
+    var l = (state.manualNews || '').split(/\r?\n/).map(function(x){ return x.trim(); }).filter(function(x){ return x; });
+    if(l.length){
+      setNewsList(l);
+      setStatus('뉴스', '직접 입력 뉴스 표시 중', 'wait');
+    } else {
+      var cached = []; try { cached = JSON.parse(localStorage.getItem(NEWS_CACHE)) || []; } catch(x){}
+      if(cached.length){
+        setNewsList(cached);
+        setStatus('뉴스', '캐시 뉴스 표시 중', 'wait');
+      } else {
+        setNewsList(["실시간 뉴스를 수신하지 못했습니다. 네트워크 연결을 확인해 주세요."]);
+        setStatus('뉴스', '수신 실패', 'bad');
+      }
+    }
+  });
+}
+
+/* ========== 날씨 블록 처리 ========== */
+function wcode(c){
+  if(c === 0) return ['☀️','맑음']; if(c <= 2) return ['⛅','구름조금']; if(c === 3) return ['☁️','흐림'];
+  if(c === 45 || c === 48) return ['🌫️','안개']; if(c <= 57) return ['🌦️','이슬비']; if(c <= 67) return ['🌧️','비'];
+  if(c <= 77) return ['❄️','눈']; if(c <= 82) return ['🌧️','소나기']; if(c <= 86) return ['❄️','눈']; return ['⛈️','뇌우'];
+}
+var weatherData = [], weatherIdx = 0, weatherRotateTimer = null;
+
+function parseWeatherResponse(x, cityName) {
+  var curTemp, curCode;
+  if(x.current && x.current.temperature_2m != null) {
+    curTemp = x.current.temperature_2m;
+    curCode = x.current.weather_code;
+  } else if(x.current_weather) {
+    curTemp = x.current_weather.temperature;
+    curCode = x.current_weather.weathercode;
+  } else {
+    throw new Error('기온 데이터 없음');
+  }
+
+  var hourlyList = [];
+  if (x.hourly && Array.isArray(x.hourly.time)) {
+    var nowMs = Date.now();
+    var stepCount = 0;
+    for (var i = 0; i < x.hourly.time.length; i++) {
+      var tMs = new Date(x.hourly.time[i]).getTime();
+      if (tMs > nowMs + 30 * 60 * 1000) {
+        if (stepCount % 3 === 0) {
+          var hr = new Date(x.hourly.time[i]).getHours();
+          var hTemp = Math.round(x.hourly.temperature_2m[i]);
+          var hW = wcode(x.hourly.weather_code[i]);
+          hourlyList.push({
+            time: String(hr).padStart(2, '0') + '시',
+            icon: hW[0],
+            temp: hTemp + '°'
+          });
+          if (hourlyList.length >= 4) break;
+        }
+        stepCount++;
+      }
+    }
+  }
+
+  return {
+    city: cityName,
+    temp: Math.round(curTemp),
+    w: wcode(curCode),
+    hourly: hourlyList
+  };
+}
+
+function startWeatherRotation() {
+  if (weatherRotateTimer) clearInterval(weatherRotateTimer);
+  weatherRotateTimer = setInterval(function(){
+    if(weatherData.length < 2) return;
+    var el = $('weatherInner'); el.classList.add('fade');
+    setTimeout(function(){
+      weatherIdx = (weatherIdx + 1) % weatherData.length;
+      showWeather();
+      el.classList.remove('fade');
+    }, 400);
+  }, state.weatherInterval * 1000);
+}
+
+function updateWeather(){
+  var keys = state.cities.filter(function(k){ return CITIES[k]; });
+  if(!keys.length) return;
+  setStatus('날씨', '도시 정보 수신 중...', 'wait');
+  return Promise.all(keys.map(function(k){
+    var c = CITIES[k];
+    var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + c.la + '&longitude=' + c.lo +
+      '&current=temperature_2m,weather_code&hourly=temperature_2m,weather_code&forecast_days=2&timezone=Asia%2FSeoul';
+    return httpGet(url).then(function(t){
+      return parseWeatherResponse(JSON.parse(t), c.n);
+    }).catch(function(){ return null; });
+  })).then(function(list){
+    list = list.filter(function(x){ return x; });
+    if(list.length){
+      weatherData = list;
+      weatherIdx = 0;
+      showWeather();
+      startWeatherRotation();
+      var cityNames = list.map(function(x){ return x.city; }).join(', ');
+      setStatus('날씨', '정상 (' + cityNames + ')', 'ok');
+    } else setStatus('날씨', '수신 실패', 'bad');
+  });
+}
+
+function showWeather(){
+  if(!weatherData.length) return;
+  var w = weatherData[weatherIdx];
+  $('wCity').textContent = w.city;
+  $('wIcon').textContent = w.w[0];
+  $('wDesc').textContent = w.w[1];
+  $('wTemp').textContent = w.temp + '℃';
+
+  if (w.hourly && w.hourly.length) {
+    $('hourlyBox').innerHTML = w.hourly.map(function(h) {
+      return '<div class="h-slot">' +
+        '<span class="h-time">' + esc(h.time) + '</span>' +
+        '<span class="h-icon">' + h.icon + '</span>' +
+        '<span class="h-temp">' + esc(h.temp) + '</span>' +
+      '</div>';
+    }).join('');
+  }
+}
+
+/* ========== USB 저장소 (IndexedDB) ========== */
+var DB_NAME = 'lobby_videos_db', STORE = 'files';
+var localItems = [];
+function dbOpen(){
+  return new Promise(function(res, rej){
+    if(!window.indexedDB) return rej(new Error('IndexedDB 미지원'));
+    var r = indexedDB.open(DB_NAME, 1);
+    r.onupgradeneeded = function(){ r.result.createObjectStore(STORE, { keyPath: 'id', autoIncrement: true }); };
+    r.onsuccess = function(){ res(r.result); };
+    r.onerror = function(){ rej(r.error || new Error('DB 오류')); };
+  });
+}
+function dbAll(){
+  return dbOpen().then(function(db){ return new Promise(function(res, rej){
+    var q = db.transaction(STORE, 'readonly').objectStore(STORE).getAll();
+    q.onsuccess = function(){ res(q.result); }; q.onerror = function(){ rej(q.error); };
+  }); });
+}
+function dbAdd(rec){
+  return dbOpen().then(function(db){ return new Promise(function(res, rej){
+    var tx = db.transaction(STORE, 'readwrite'), id;
+    var q = tx.objectStore(STORE).add(rec);
+    q.onsuccess = function(){ id = q.result; };
+    tx.oncomplete = function(){ res(id); };
+    tx.onerror = function(){ rej(tx.error || new Error('저장 실패')); };
+  }); });
+}
+function dbDel(id){
+  return dbOpen().then(function(db){ return new Promise(function(res, rej){
+    var tx = db.transaction(STORE, 'readwrite'); tx.objectStore(STORE).delete(id);
+    tx.oncomplete = function(){ res(); }; tx.onerror = function(){ rej(tx.error); };
+  }); });
+}
+function loadLocal(){
+  return dbAll().then(function(list){
+    localItems = list.map(function(r){ return { id: r.id, name: r.name, size: r.size, blob: r.blob, persisted: true }; });
+  }).catch(function(){ localItems = []; });
+}
+function addFiles(files){
+  var arr = Array.prototype.slice.call(files || []);
+  if(!arr.length) return;
+  var done = 0;
+  $('storageHint').textContent = '저장 중... (0/' + arr.length + ')';
+  return arr.reduce(function(p, f){
+    return p.then(function(){
+      return dbAdd({ name: f.name, size: f.size, blob: f }).then(function(id){
+        localItems.push({ id: id, name: f.name, size: f.size, blob: f, persisted: true });
+      }).catch(function(){
+        localItems.push({ id: null, name: f.name, size: f.size, blob: f, persisted: false });
+      }).then(function(){ done++; $('storageHint').textContent = '저장 중... (' + done + '/' + arr.length + ')'; renderSettings(); });
+    });
+  }, Promise.resolve()).then(function(){ videoDirty = true; renderSettings(); });
+}
+
+/* ========== 통합 플레이어 & 유튜브 주소 파서 / 제목 조회 ========== */
+var vid = $('vid'), ytWrap = $('ytWrap'), currentIndex = 0, curUrl = null, videoDirty = false, failTimer = null;
+var ytTitleCache = {};
+
+/* 모든 형태의 유튜브 URL (youtu.be, watch?v=, shorts/, live/, embed/, 11자리 ID, 채널 UC...) 자동 추출 */
+function ytTarget(u){
+  u = String(u || '').trim();
+  if (!u) return null;
+  var m = u.match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:embed\/|v\/|watch\?v=|shorts\/|live\/)|[\?&]v=)([A-Za-z0-9_-]{11})/);
+  if (m) return { k: 'v', id: m[1] };
+  var mc = u.match(/(UC[A-Za-z0-9_-]{22})/);
+  if (mc) return { k: 'c', id: mc[1] };
+  if (/^[A-Za-z0-9_-]{11}$/.test(u)) return { k: 'v', id: u };
+  return null;
+}
+
+function normalizeYtUrl(u) {
+  var t = ytTarget(u);
+  if (!t) return null;
+  return t.k === 'v' ? ('https://youtu.be/' + t.id) : ('https://www.youtube.com/channel/' + t.id);
+}
+
+function fetchYoutubeTitle(target, rawLabel) {
+  if (!target || target.k !== 'v') return Promise.resolve(rawLabel);
+  if (ytTitleCache[target.id]) return Promise.resolve(ytTitleCache[target.id]);
+
+  var oembedUrl = 'https://www.youtube.com/oembed?url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + target.id) + '&format=json';
+  return httpGet(oembedUrl, 5000).then(function(res) {
+    var d = JSON.parse(res);
+    if (d && d.title) {
+      ytTitleCache[target.id] = d.title;
+      return d.title;
+    }
+    return rawLabel;
+  }).catch(function() {
+    return rawLabel;
+  });
+}
+
+function updateNowPlaying(icon, name) {
+  var badge = $('nowPlayingBadge');
+  if (!name) {
+    badge.style.display = 'none';
+    return;
+  }
+  $('nowPlayingIcon').textContent = icon;
+  $('nowPlayingText').textContent = name;
+  badge.style.display = 'flex';
+}
+
+function buildPlaylist(){
+  var pl = [];
+  localItems.forEach(function(it){
+    pl.push({ type: 'local', blob: it.blob, label: it.name });
+  });
+  state.videos.forEach(function(v){
+    var yt = ytTarget(v);
+    if (yt) {
+      var cachedName = (yt.k === 'v' && ytTitleCache[yt.id]) ? ytTitleCache[yt.id] : v;
+      pl.push({ type: 'youtube', target: yt, raw: v, label: cachedName });
+    } else {
+      var cleanFile = v.split('/').pop().split('?')[0] || v;
+      pl.push({ type: 'mp4Url', src: resolveVideoUrl(v), label: cleanFile });
+    }
+  });
+  state.youtube.forEach(function(y){
+    var t = ytTarget(y);
+    if(t) {
+      var cachedName = (t.k === 'v' && ytTitleCache[t.id]) ? ytTitleCache[t.id] : y;
+      pl.push({ type: 'youtube', target: t, raw: y, label: cachedName });
+    }
+  });
+  return pl;
+}
+
+function showMsg(t){ $('msg').innerHTML = t; $('msg').style.display = t ? 'flex' : 'none'; }
+function releaseUrl(){ if(curUrl){ try { URL.revokeObjectURL(curUrl); } catch(e){} curUrl = null; } }
+
+function stopVideo(){
+  if(failTimer){ clearTimeout(failTimer); failTimer = null; }
+  clearYtTimers();
+  try { vid.pause(); } catch(e){}
+  vid.style.display = 'none';
+  vid.removeAttribute('src'); try { vid.load(); } catch(e){}
+  releaseUrl();
+
+  ytWrap.style.display = 'none';
+  ytWrap.innerHTML = '';
+  ytPlayerObj = null;
+}
+
+function openExternalPlayer(targetSrc) {
+  var fullUrl = resolveVideoUrl(targetSrc);
+  if (!fullUrl || fullUrl.indexOf('blob:') === 0) {
+    alert("외부 플레이어로 넘기려면 네트워크 URL 주소가 필요합니다.");
+    return;
+  }
+  var cleanHttp = fullUrl.replace(/^https?:\/\//, '');
+  window.location.href = "intent://" + cleanHttp + "#Intent;scheme=http;type=video/*;package=org.videolan.vlc;end";
+}
+
+function nextVideo(){
+  var pl = buildPlaylist();
+  if(!pl.length) return;
+  playItem((currentIndex + 1) % pl.length);
+}
+
+function playItem(index){
+  var pl = buildPlaylist();
+  stopVideo();
+  if(!pl.length){
+    showMsg('등록된 동영상이 없습니다.<br>우측 상단 설정(⚙)에서 유튜브 주소를 추가하세요.');
+    setStatus('영상', '등록 항목 없음', 'wait');
+    updateNowPlaying('', '');
+    return;
+  }
+  showMsg('');
+  currentIndex = index % pl.length;
+  var item = pl[currentIndex];
+  var playNum = '[' + (currentIndex + 1) + '/' + pl.length + '] ';
+
+  if(item.type === 'local'){
+    vid.style.display = 'block';
+    updateNowPlaying('💾', playNum + item.label);
+    curUrl = URL.createObjectURL(item.blob);
+    playMp4(curUrl, item.label);
+  } else if(item.type === 'mp4Url'){
+    vid.style.display = 'block';
+    updateNowPlaying('🎬', playNum + item.label);
+    playMp4(item.src, item.label);
+  } else if(item.type === 'youtube'){
+    ytWrap.style.display = 'block';
+    updateNowPlaying('▶️', playNum + item.label);
+    playYoutubeItem(item, playNum);
+  }
+  renderQuickSelector();
+}
+
+function playMp4(src, label) {
+  setStatus('영상', '로딩 중: ' + label, 'wait');
+  vid.muted = true;
+  vid.defaultMuted = true;
+  vid.loop = false;
+  vid.onended = function(){ nextVideo(); };
+
+  vid.onerror = function(){
+    setStatus('영상', label + ' 재생 불가 ➔ 다음 영상 이동', 'bad');
+    setTimeout(nextVideo, 1200);
+  };
+
+  vid.onplaying = function(){
+    if(failTimer){ clearTimeout(failTimer); failTimer = null; }
+    setStatus('영상', '재생 중: ' + label, 'ok');
+  };
+
+  vid.src = src;
+  var p = vid.play();
+  if(p && p.catch){
+    p.catch(function(err){
+      if(err && err.name === 'AbortError') return;
+      setStatus('영상', label + ' 스킵', 'bad');
+      setTimeout(nextVideo, 1200);
+    });
+  }
+
+  failTimer = setTimeout(function(){
+    if(vid.readyState < 2){
+      setStatus('영상', label + ' 연결 실패 ➔ 스킵', 'bad');
+      nextVideo();
+    }
+  }, 3000);
+}
+
+/* ========== 유튜브 전용 재생 엔진 (자동 건너뛰기 없음 - 설정 시간 또는 종료 시 전환) ========== */
+var ytApiReady = false;
+var ytApiLoading = false;
+var ytPlayerObj = null;
+var ytKeepAliveTimer = null;
+
+function clearYtTimers() {
+  if (ytKeepAliveTimer) { clearInterval(ytKeepAliveTimer); ytKeepAliveTimer = null; }
+}
+
+function startYtKeepAlive() {
+  if (ytKeepAliveTimer) clearInterval(ytKeepAliveTimer);
+  ytKeepAliveTimer = setInterval(function() {
+    var pl = buildPlaylist();
+    var cur = pl[currentIndex];
+    if (!cur || cur.type !== 'youtube') { clearYtTimers(); return; }
+    if (ytPlayerObj && typeof ytPlayerObj.getPlayerState === 'function') {
+      try {
+        var st = ytPlayerObj.getPlayerState();
+        if (st === 2 || st === 5) {
+          ytPlayerObj.mute();
+          ytPlayerObj.playVideo();
+        }
+      } catch(e){}
+    }
+  }, 4000);
+}
+
+function ensureYtApi() {
+  if (ytApiReady) return Promise.resolve();
+  if (window.YT && window.YT.Player) {
+    ytApiReady = true;
+    return Promise.resolve();
+  }
+  return new Promise(function(resolve, reject) {
+    if (!ytApiLoading) {
+      ytApiLoading = true;
+      var tag = document.createElement('script');
+      tag.src = 'https://www.youtube.com/iframe_api';
+      tag.onerror = function() { ytApiLoading = false; reject(new Error('YT API 로드 실패')); };
+      document.head.appendChild(tag);
+    }
+    var prevCb = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = function() {
+      ytApiReady = true;
+      if (typeof prevCb === 'function') prevCb();
+      resolve();
+    };
+    setTimeout(function() {
+      if (window.YT && window.YT.Player) { ytApiReady = true; resolve(); }
+      else reject(new Error('YT API 시간 초과'));
+    }, 6000);
+  });
+}
+
+function mountYtIframeEmbed(t, q) {
+  ytPlayerObj = null;
+  ytWrap.innerHTML = '';
+  var ifr = document.createElement('iframe');
+  ifr.id = 'ytEmbedFrame';
+  ifr.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:none;';
+  ifr.setAttribute('allow', 'autoplay; encrypted-media; fullscreen');
+  ifr.setAttribute('allowfullscreen', '');
+  ifr.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+
+  var isFileProto = (window.location.protocol === 'file:');
+  if (isFileProto && DEFAULT_YT_WRAPPER) {
+    ifr.src = DEFAULT_YT_WRAPPER + '?' + (t.k === 'v' ? 'v=' : 'c=') + t.id + '&q=' + q + '&vq=' + q + '&hd=1&autoplay=1&mute=1&_t=' + Date.now();
+  } else if (t.k === 'v') {
+    ifr.src = 'https://www.youtube-nocookie.com/embed/' + t.id + '?autoplay=1&mute=1&playsinline=1&rel=0&controls=0&modestbranding=1&loop=1&playlist=' + t.id + '&vq=' + q + '&enablejsapi=1';
+  } else {
+    ifr.src = 'https://www.youtube-nocookie.com/embed/live_stream?channel=' + t.id + '&autoplay=1&mute=1&playsinline=1&rel=0&controls=0&enablejsapi=1';
+  }
+
+  ifr.onload = function() {
+    try {
+      ifr.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1 }), '*');
+    } catch(e) {}
+  };
+  ytWrap.appendChild(ifr);
+}
+
+function playYoutubeItem(item, playNum){
+  var t = item.target;
+  var q = state.ytQuality || 'highres';
+  clearYtTimers();
+
+  setStatus('영상', '유튜브 재생 중: ' + item.label, 'ok');
+
+  fetchYoutubeTitle(t, item.label).then(function(title) {
+    item.label = title;
+    updateNowPlaying('▶️', playNum + title);
+    renderQuickSelector();
+  });
+
+  var isFileProto = (window.location.protocol === 'file:');
+  if (isFileProto) {
+    mountYtIframeEmbed(t, q);
+    startYtKeepAlive();
+  } else {
+    ensureYtApi().then(function() {
+      ytWrap.innerHTML = '<div id="ytApiTarget" style="position:absolute;top:50%;left:50%;width:112%;height:112%;transform:translate(-50%,-50%);"></div>';
+      var pVars = {
+        autoplay: 1,
+        mute: 1,
+        controls: 0,
+        rel: 0,
+        playsinline: 1,
+        modestbranding: 1,
+        iv_load_policy: 3,
+        origin: window.location.origin
+      };
+      if (t.k === 'v') {
+        pVars.loop = 1;
+        pVars.playlist = t.id;
+      }
+      var playerCfg = {
+        host: 'https://www.youtube-nocookie.com',
+        width: '100%',
+        height: '100%',
+        playerVars: pVars,
+        events: {
+          onReady: function(ev) {
+            try {
+              ev.target.mute();
+              ev.target.setPlaybackQuality(q);
+              ev.target.playVideo();
+            } catch(e){}
+          },
+          onStateChange: function(ev) {
+            if (ev.data === 1) {
+              setStatus('영상', '유튜브 재생 중: ' + item.label, 'ok');
+            } else if (ev.data === 3) {
+              setStatus('영상', '유튜브 버퍼링 중: ' + item.label, 'wait');
+            } else if (ev.data === 2) {
+              try { ev.target.mute(); ev.target.playVideo(); } catch(e){}
+            } else if (ev.data === 0) {
+              clearYtTimers();
+              if (buildPlaylist().length > 1) nextVideo();
+              else { try { ev.target.seekTo(0); ev.target.playVideo(); } catch(e){} }
+            }
+          },
+          onError: function(ev) {
+            setStatus('영상', '유튜브 플레이어 알림(' + ev.data + ') - 대기 유지', 'wait');
+          }
+        }
+      };
+      if (t.k === 'v') playerCfg.videoId = t.id;
+      ytPlayerObj = new YT.Player('ytApiTarget', playerCfg);
+      startYtKeepAlive();
+    }).catch(function() {
+      mountYtIframeEmbed(t, q);
+      startYtKeepAlive();
+    });
+  }
+
+}
+
+window.addEventListener('message', function(e){
+  var d = e.data;
+  if(typeof d === 'string'){ try { d = JSON.parse(d); } catch(x){ return; } }
+  if(!d) return;
+
+  var pl = buildPlaylist();
+  var cur = pl[currentIndex];
+  var curLabel = cur ? cur.label : '유튜브';
+
+  if(d.title && typeof d.title === 'string') {
+    var playNum = '[' + (currentIndex + 1) + '/' + pl.length + '] ';
+    updateNowPlaying('▶️', playNum + d.title);
+  }
+
+  var pState = null;
+  if (d.info && typeof d.info === 'object' && typeof d.info.playerState === 'number') {
+    pState = d.info.playerState;
+  } else {
+    pState = (d.event === 'onStateChange') ? d.info : d.state;
+  }
+
+  if (pState === 1 || d.ytPlaying === true || d.playing === true) {
+    setStatus('영상', '유튜브 재생 중: ' + curLabel, 'ok');
+  } else if (pState === 0 || d.ytEnded === true) {
+    clearYtTimers();
+    if (pl.length > 1) nextVideo();
+  }
+});
+
+/* ========== 호버링 제어 패널 ========== */
+var hoverTimer = null;
+function showHoverUi() {
+  document.body.classList.add('show-hover-ui');
+  if (hoverTimer) clearTimeout(hoverTimer);
+  hoverTimer = setTimeout(function() { document.body.classList.remove('show-hover-ui'); }, 3500);
+}
+window.addEventListener('mousemove', showHoverUi);
+window.addEventListener('touchstart', showHoverUi);
+window.addEventListener('click', showHoverUi);
+
+function renderQuickSelector() {
+  var ql = $('quickList'); if (!ql) return;
+  ql.innerHTML = '';
+  var pl = buildPlaylist();
+  if (pl.length === 0) { ql.innerHTML = '<div class="q-item">동영상 없음</div>'; return; }
+
+  pl.forEach(function(item, idx) {
+    var div = document.createElement('div');
+    div.className = 'q-item' + (idx === currentIndex ? ' active' : '');
+    var icon = (item.type === 'local') ? '💾 ' : ((item.type === 'youtube') ? '▶️ ' : '🌐 ');
+    var shortLabel = item.label.length > 28 ? item.label.slice(0, 28) + '…' : item.label;
+    div.innerHTML = (idx + 1) + '. ' + icon + esc(shortLabel);
+    div.onclick = function() { playItem(idx); showHoverUi(); };
+    ql.appendChild(div);
+  });
+}
+
+$('navPrev').onclick = function() {
+  var pl = buildPlaylist(); if (!pl.length) return;
+  playItem((currentIndex - 1 + pl.length) % pl.length); showHoverUi();
+};
+$('navNext').onclick = function() { nextVideo(); showHoverUi(); };
+$('vlcBtn').onclick = function() {
+  var pl = buildPlaylist();
+  if (pl[currentIndex]) openExternalPlayer(pl[currentIndex].src || pl[currentIndex].raw);
+};
+
+/* ========== 설정 모달 및 config.js 연동 ========== */
+var modal = $('modal');
+
+$('ytQualitySelect').addEventListener('change', function(e) {
+  state.ytQuality = e.target.value;
+  videoDirty = true;
+  persist();
+});
+
+function getFocusables(){
+  return Array.prototype.slice.call(modal.querySelectorAll('button, input, select, textarea, [tabindex="0"]'))
+    .filter(function(el){ return el.offsetWidth > 0 && el.offsetHeight > 0 && !el.disabled; });
+}
+
+function focusNext(dir) {
+  var focusables = getFocusables();
+  var idx = focusables.indexOf(document.activeElement);
+  if (idx === -1) { if (focusables.length) focusables[0].focus(); return; }
+  var nextIdx = idx + dir;
+  if (nextIdx >= 0 && nextIdx < focusables.length) focusables[nextIdx].focus();
+}
+
+function openModal(){ 
+  renderSettings(); 
+  modal.classList.add('open'); 
+  setTimeout(function(){ $('closeBtn').focus(); }, 100); 
+}
+
+function closeModal(){
+  if ($('buildingNameInput')) state.buildingName = $('buildingNameInput').value.trim() || '치아랑치과의원';
+  syncBuildingNameUI();
+  state.serverUrl = $('serverUrlInput').value.trim() || 'http://localhost:8080/';
+  state.ytQuality = $('ytQualitySelect').value;
+  state.manualNews = $('newsManual').value;
+  state.notices = $('noticeInput').value;
+
+  var checkedCities = [];
+  var chks = $('cityBox').querySelectorAll('input[type="checkbox"]');
+  chks.forEach(function(chk) {
+    if (chk.checked && chk.getAttribute('data-city')) {
+      checkedCities.push(chk.getAttribute('data-city'));
+    }
+  });
+  state.cities = checkedCities.length > 0 ? checkedCities : ['seoul'];
+
+  modal.classList.remove('open'); 
+  persist(); 
+  weatherIdx = 0;
+  updateWeather(); 
+  renderNotices();
+  updateNews();
+  if(videoDirty){ videoDirty = false; playItem(0); }
+}
+
+function renderSettings(){
+  if ($('buildingNameInput')) $('buildingNameInput').value = state.buildingName || '치아랑치과의원';
+  syncBuildingNameUI();
+  $('serverUrlInput').value = state.serverUrl;
+  $('ytQualitySelect').value = state.ytQuality || 'highres';
+
+  var yl = $('ytList'); yl.innerHTML = '';
+  state.youtube.forEach(function(v, i){
+    var t = ytTarget(v);
+    var titleHint = (t && t.k === 'v' && ytTitleCache[t.id]) ? (' — ' + ytTitleCache[t.id]) : '';
+    var d = document.createElement('div'); d.className = 'item';
+    d.innerHTML = '<span>[' + (i+1) + '] ▶️ ' + esc(v) + '<small>' + esc(titleHint) + '</small></span><button class="del" tabindex="0">삭제</button>';
+    d.querySelector('button').onclick = function(){
+      state.youtube.splice(i, 1); videoDirty = true; persist(); renderSettings(); renderQuickSelector();
+    };
+    yl.appendChild(d);
+  });
+  if (state.youtube.length === 0) yl.innerHTML = '<div class="hint">등록된 유튜브 영상이 없습니다. 상단에서 주소를 추가하거나 [추천 4K 풍경 일괄추가]를 눌러주세요.</div>';
+
+  var uvl = $('unifiedVidList'); uvl.innerHTML = '';
+  var totalCount = 0;
+
+  localItems.forEach(function(it, i){
+    totalCount++;
+    var d = document.createElement('div'); d.className = 'item';
+    d.innerHTML = '<span>[' + totalCount + '] 💾 ' + esc(it.name) + ' <small>' + fmtSize(it.size) + '</small></span><button class="del" tabindex="0">삭제</button>';
+    d.querySelector('button').onclick = function(){
+      localItems.splice(i, 1); videoDirty = true;
+      if(it.persisted && it.id != null) dbDel(it.id).catch(function(){});
+      renderSettings(); renderQuickSelector();
+    };
+    uvl.appendChild(d);
+  });
+
+  state.videos.forEach(function(v, i){
+    totalCount++;
+    var d = document.createElement('div'); d.className = 'item';
+    d.innerHTML = '<span>[' + totalCount + '] 🌐 ' + esc(v) + '</span><button class="del" tabindex="0">삭제</button>';
+    d.querySelector('button').onclick = function(){
+      state.videos.splice(i, 1); videoDirty = true; persist(); renderSettings(); renderQuickSelector();
+    };
+    uvl.appendChild(d);
+  });
+
+  if (totalCount === 0) uvl.innerHTML = '<div class="hint">등록된 USB/로컬 동영상이 없습니다.</div>';
+
+  var nrl = $('newsUrlList'); nrl.innerHTML = '';
+  state.newsRssList.forEach(function(url, i){
+    var d = document.createElement('div'); d.className = 'item';
+    d.innerHTML = '<span>[' + (i+1) + '] ' + esc(url) + '</span><button class="del" tabindex="0">삭제</button>';
+    d.querySelector('button').onclick = function(){
+      state.newsRssList.splice(i, 1); persist(); renderSettings();
+    };
+    nrl.appendChild(d);
+  });
+
+  $('noticeInput').value = state.notices || '';
+  $('newsManual').value = state.manualNews;
+  $('newsInterval').value = state.newsInterval;
+  $('newsIntervalVal').textContent = state.newsInterval;
+  $('weatherInterval').value = state.weatherInterval;
+  $('weatherIntervalVal').textContent = state.weatherInterval;
+
+  var cb = $('cityBox'); cb.innerHTML = '';
+  Object.keys(CITIES).forEach(function(k){
+    var l = document.createElement('label');
+    l.className = 'cityLabel';
+    l.innerHTML = '<input type="checkbox" data-city="' + k + '" tabindex="0" ' + (state.cities.indexOf(k) >= 0 ? 'checked' : '') + '> ' + CITIES[k].n;
+    l.querySelector('input').onchange = function(e){
+      state.cities = state.cities.filter(function(c){ return c !== k; });
+      if(e.target.checked) state.cities.push(k);
+      if(!state.cities.length){ state.cities = ['seoul']; renderSettings(); }
+      persist();
+    };
+    cb.appendChild(l);
+  });
+}
+
+function loadConfigScript(url, cb){
+  var old = document.getElementById('cfgScript'); if(old) old.parentNode.removeChild(old);
+  window.SKYVIEW_CONFIG = undefined;
+  var sc = document.createElement('script'); sc.id = 'cfgScript';
+  sc.onload = function(){ cb(!!window.SKYVIEW_CONFIG); };
+  sc.onerror = function(){ cb(false); };
+  sc.src = url + (url.indexOf('?') >= 0 ? '&' : '?') + 't=' + Date.now();
+  document.head.appendChild(sc);
+}
+
+$('exportBtn').onclick = function(){
+  var cfg = {
+    updated: new Date().toISOString(),
+    buildingName: state.buildingName,
+    videos: state.videos, youtube: state.youtube, ytQuality: state.ytQuality,
+    ytWrapper: state.ytWrapper, ytMinutes: state.ytMinutes,
+    cities: state.cities, notices: state.notices, newsRssList: state.newsRssList, manualNews: state.manualNews
+  };
+  var text = '// config.js 저장을 위한 JSON 데이터\nwindow.SKYVIEW_CONFIG = ' + JSON.stringify(cfg, null, 2) + ';\n';
+  var box = $('exportBox'); box.style.display = 'block'; box.value = text;
+  $('cfgMsg').textContent = '아래 내용이 현재 설정입니다.';
+  try {
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], {type:'text/javascript'}));
+    a.download = 'config.js'; document.body.appendChild(a); a.click(); a.remove();
+  } catch(e){}
+};
+
+$('importBtn').onclick = function(){
+  var msg = $('cfgMsg'); msg.textContent = 'config.js 읽는 중...';
+  function done(where){
+    applyConfig(window.SKYVIEW_CONFIG, true);
+    videoDirty = true; renderSettings(); renderQuickSelector();
+    msg.textContent = '✅ ' + where + '의 config.js 적용 완료. [저장하고 닫기]를 누르면 반영됩니다.';
+  }
+  loadConfigScript('config.js', function(ok){
+    if(ok) return done('같은 폴더');
+    msg.textContent = '같은 폴더에 없어 GitHub에서 읽는 중...';
+    loadConfigScript(CFG_URL, function(ok2){
+      if(ok2) done('GitHub'); else msg.textContent = '❌ config.js를 찾지 못했습니다.';
+    });
+  });
+};
+
+$('pickBtn').onclick = function(){ $('filePick').click(); };
+$('filePick').onchange = function(e){ addFiles(e.target.files); e.target.value = ''; };
+
+$('vidAdd').onclick = function(){
+  var v = $('vidInput').value.trim(); if(!v) return;
+  var normYt = normalizeYtUrl(v);
+  if (normYt) {
+    if (state.youtube.indexOf(normYt) === -1) state.youtube.push(normYt);
+  } else {
+    state.videos.push(v);
+  }
+  $('vidInput').value = ''; videoDirty = true; persist(); renderSettings(); renderQuickSelector();
+};
+
+$('ytAdd').onclick = function(){
+  var raw = $('ytInput').value.trim(); if(!raw) return;
+  var tokens = raw.split(/[\s,]+/);
+  var added = 0;
+  tokens.forEach(function(tok) {
+    var norm = normalizeYtUrl(tok);
+    if (norm && state.youtube.indexOf(norm) === -1) {
+      state.youtube.push(norm);
+      added++;
+    }
+  });
+  if (added === 0) {
+    $('ytInput').value = '';
+    $('ytInput').placeholder = '인식할 수 없는 유튜브 주소입니다. 다시 확인해 주세요.';
+    return;
+  }
+  $('ytInput').value = ''; videoDirty = true; persist(); renderSettings(); renderQuickSelector();
+};
+
+$('ytPresetBtn').onclick = function(){
+  var added = 0;
+  RECOMMENDED_SCENIC_YOUTUBE.forEach(function(url) {
+    if (state.youtube.indexOf(url) === -1) {
+      state.youtube.push(url);
+      added++;
+    }
+  });
+  videoDirty = true; persist(); renderSettings(); renderQuickSelector();
+  $('ytEnvHint').innerHTML = '✅ <b>추천 4K 자연·풍경 유튜브 ' + added + '곡이 추가되었습니다.</b> [저장하고 닫기]를 누르면 즉시 재생됩니다.';
+};
+
+$('newsUrlAdd').onclick = function(){ 
+  var v = $('newsUrlInput').value.trim(); 
+  if(v){ state.newsRssList.push(v); $('newsUrlInput').value = ''; persist(); renderSettings(); } 
+};
+$('newsInterval').oninput = function(e){
+  state.newsInterval = parseInt(e.target.value, 10);
+  $('newsIntervalVal').textContent = state.newsInterval;
+  persist();
+};
+$('weatherInterval').oninput = function(e){
+  state.weatherInterval = parseInt(e.target.value, 10);
+  $('weatherIntervalVal').textContent = state.weatherInterval;
+  persist();
+};
+$('gear').onclick = openModal;
+$('closeBtn').onclick = closeModal;
+
+window.addEventListener('keydown', function(e){
+  showHoverUi();
+  var open = modal.classList.contains('open');
+  var code = e.keyCode || e.key;
+  if(open){
+    if(code === 27 || code === 4 || code === 10009 || (code === 8 && e.target.tagName !== 'INPUT' && e.target.tagName !== 'TEXTAREA')){
+      closeModal(); e.preventDefault(); return;
+    }
+    if(code === 38 || code === 'ArrowUp'){ focusNext(-1); e.preventDefault(); }
+    else if(code === 40 || code === 'ArrowDown'){ focusNext(1); e.preventDefault(); }
+  } else {
+    if(code === 13 || code === 23 || code === 66){ openModal(); e.preventDefault(); }
+    else if(code === 37 || code === 'ArrowLeft'){ $('diag').classList.toggle('hide'); }
+  }
+});
+
+/* ========== 시작 및 주기적 갱신 ========== */
+setStatus('날씨', '확인 중...', 'wait');
+setStatus('뉴스', '확인 중...', 'wait');
+setStatus('영상', '준비 중...', 'wait');
+
+loadLocal().then(function(){
+  playItem(0);
+  renderQuickSelector();
+  showHoverUi();
+});
+renderNotices();
+updateNews();
+updateWeather();
+
+setInterval(updateNews, 10 * 60 * 1000);
+setInterval(updateWeather, 10 * 60 * 1000);
+
+/* 시작 시 GitHub config.js 자동 확인 */
+setTimeout(function(){
+  loadConfigScript(CFG_URL, function(ok){
+    if(ok && applyConfig(window.SKYVIEW_CONFIG, false)){
+      videoDirty = false; playItem(0); renderQuickSelector();
+    }
+  });
+}, 3000);
+
+/* 화면 꺼짐 방지 및 유지 */
+function keepAwake(){ try { if(navigator.wakeLock) navigator.wakeLock.request('screen').catch(function(){}); } catch(e){} }
+keepAwake();
+document.addEventListener('visibilitychange', function(){ if(!document.hidden) keepAwake(); });
+</script>
+</body>
+</html>
