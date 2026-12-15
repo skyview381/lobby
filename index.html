@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer-when-downgrade">
+<title>스카이뷰 로비 디스플레이</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:100%;height:100%;overflow:hidden;background:#000;color:#fff;
+    font-family:"Pretendard","Malgun Gothic","Apple SD Gothic Neo",sans-serif}
+  #stage{position:fixed;inset:0}
+  #yt{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none}
+  .shade{position:absolute;left:0;right:0;height:22vh;pointer-events:none}
+  .shade.top{top:0;background:linear-gradient(to bottom,rgba(0,0,0,.55),transparent)}
+  .shade.bottom{bottom:0;background:linear-gradient(to top,rgba(0,0,0,.65),transparent)}
+  .bar{position:absolute;left:2.2vw;right:2.2vw;display:flex;align-items:center;gap:1.2vw;
+    padding:1.4vh 1.6vw;border-radius:999px;background:rgba(10,16,28,.42);
+    backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    box-shadow:0 8px 32px rgba(0,0,0,.35)}
+  #topBar{top:2.4vh}
+  #brand{font-size:clamp(22px,2.6vw,44px);font-weight:900;letter-spacing:.01em;white-space:nowrap;
+    display:flex;align-items:center;gap:.7vw;text-shadow:0 2px 14px rgba(0,0,0,.5)}
+  #brand .sky{color:#38bdf8}
+  #liveBadge{font-size:clamp(11px,1vw,17px);font-weight:900;letter-spacing:.12em;
+    padding:.45vh .8vw;border-radius:8px;background:#dc2626;color:#fff;
+    animation:pulse 1.6s ease-in-out infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.55}}
+  #notice{flex:1;font-size:clamp(15px,1.55vw,27px);font-weight:600;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis;opacity:.96}
+  #clockBox{text-align:right;white-space:nowrap}
+  #clock{font-size:clamp(20px,2.2vw,38px);font-weight:800;font-variant-numeric:tabular-nums;line-height:1}
+  #date{font-size:clamp(11px,1vw,17px);opacity:.85;margin-top:.35vh}
+  #weather{white-space:nowrap;font-size:clamp(15px,1.5vw,26px);font-weight:700;
+    padding:.7vh 1.1vw;border-radius:999px;background:rgba(255,255,255,.14)}
+  #bottomBar{bottom:2.4vh;overflow:hidden}
+  #newsLabel{flex:none;font-size:clamp(14px,1.35vw,23px);font-weight:800;
+    padding:.7vh 1.1vw;border-radius:999px;background:rgba(220,38,38,.85)}
+  #tickerWrap{flex:1;overflow:hidden;mask-image:linear-gradient(to right,transparent,#000 3%,#000 97%,transparent)}
+  #ticker{display:inline-block;white-space:nowrap;font-size:clamp(16px,1.7vw,30px);
+    font-weight:650;padding-left:100%;animation:tick 70s linear infinite}
+  @keyframes tick{from{transform:translateX(0)}to{transform:translateX(-100%)}}
+  #gear{position:absolute;right:2.2vw;top:14vh;width:52px;height:52px;border:0;border-radius:50%;
+    background:rgba(10,16,28,.45);color:#fff;font-size:24px;cursor:pointer;opacity:.35}
+  #gear:hover{opacity:1}
+  #panel{position:absolute;inset:0;display:none;align-items:center;justify-content:center;
+    background:rgba(0,0,0,.55);z-index:10}
+  #panel.open{display:flex}
+  .card{width:min(680px,92vw);max-height:92vh;overflow:auto;border-radius:24px;
+    background:rgba(15,23,42,.94);padding:28px;box-shadow:0 24px 70px rgba(0,0,0,.5)}
+  .card h2{font-size:24px;margin-bottom:6px}
+  .card p{opacity:.8;font-size:14px;line-height:1.55;margin-bottom:18px}
+  .card label{display:block;font-size:14px;font-weight:700;margin:16px 0 7px}
+  .card input,.card textarea{width:100%;border:1px solid rgba(255,255,255,.25);border-radius:12px;
+    background:rgba(255,255,255,.08);color:#fff;padding:12px 14px;font:inherit;font-size:15px}
+  .row{display:flex;gap:10px;margin-top:20px;flex-wrap:wrap}
+  .btn{border:0;border-radius:999px;padding:12px 20px;font:inherit;font-weight:800;cursor:pointer}
+  .primary{background:#2563eb;color:#fff}.ghost{background:rgba(255,255,255,.14);color:#fff}
+  #status{font-size:14px;opacity:.9;margin-top:12px;min-height:20px}
+</style>
+</head>
+<body>
+<div id="stage">
+  <iframe id="yt" title="로비 영상" referrerpolicy="no-referrer-when-downgrade"
+    allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+  <div class="shade top"></div><div class="shade bottom"></div>
+
+  <div class="bar" id="topBar">
+    <div id="brand"><span class="sky">스카이뷰</span><span>공지사항</span><span id="liveBadge">● LIVE</span></div>
+    <div id="notice">스카이뷰 오피스텔 로비에 오신 것을 환영합니다.</div>
+    <div id="weather">서울 날씨 확인 중</div>
+    <div id="clockBox"><div id="clock">--:--</div><div id="date"></div></div>
+  </div>
+
+  <div class="bar" id="bottomBar">
+    <div id="newsLabel">스카이뷰 실시간뉴스</div>
+    <div id="tickerWrap"><div id="ticker">최신 뉴스를 불러오는 중입니다.</div></div>
+  </div>
+
+  <button id="gear" title="설정" aria-label="설정">⚙</button>
+
+  <div id="panel">
+    <div class="card">
+      <h2>로비 디스플레이 설정</h2>
+      <p>유튜브 주소만 붙여넣으면 바로 재생됩니다. 이 파일은 GitHub Pages 같은 https 주소에서 열어야 유튜브·날씨·뉴스가 정상 작동합니다.</p>
+      <label for="ytUrl">유튜브 주소 (watch / live / youtu.be)</label>
+      <input id="ytUrl" placeholder="https://www.youtube.com/watch?v=...">
+      <label for="noticeInput">공지 문구 (한 줄에 하나씩, 자동으로 돌아갑니다)</label>
+      <textarea id="noticeInput" rows="3"></textarea>
+      <div class="row">
+        <button class="btn primary" id="playNow">지금 재생</button>
+        <button class="btn ghost" id="nextVideo">다음 기본 영상</button>
+        <button class="btn ghost" id="saveClose">저장하고 닫기</button>
+      </div>
+      <div id="status"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+var DEFAULT_VIDEOS = ["VRwzDg8SpBs","n9LgeoJE4EI","-oUp369s10g",
+                      "VGkoaHyVUdg","9heVLE7GOsE","sZKzw0s8O9o"];
+var CITIES = [
+  {n:"서울",la:37.5665,lo:126.9780},{n:"인천",la:37.4563,lo:126.7052},
+  {n:"대전",la:36.3504,lo:127.3845},{n:"광주",la:35.1595,lo:126.8526},
+  {n:"대구",la:35.8714,lo:128.6014},{n:"부산",la:35.1796,lo:129.0756},
+  {n:"제주",la:33.4996,lo:126.5312}
+];
+var KEY = "skyview_lobby_tv_v1";
+var saved = {};
+try { saved = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) {}
+var notices = (saved.notices && saved.notices.length) ? saved.notices : [
+  "스카이뷰 오피스텔 로비에 오신 것을 환영합니다.",
+  "쾌적한 주거 환경을 위해 금연 및 분리수거 규정을 준수해 주세요."
+];
+var videoIdx = 0, noticeIdx = 0, cityIdx = 0;
+function $(id){ return document.getElementById(id); }
+function persist(){
+  try { localStorage.setItem(KEY, JSON.stringify({notices:notices, video:currentId})); } catch (e) {}
+}
+function videoId(url){
+  if (!url) return "";
+  url = String(url).trim();
+  var m = url.match(/(?:youtube\.com\/(?:watch\?[^#]*v=|live\/|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+  if (m) return m[1];
+  return /^[A-Za-z0-9_-]{11}$/.test(url) ? url : "";
+}
+var currentId = videoId(saved.video) || DEFAULT_VIDEOS[0];
+function play(id){
+  currentId = id;
+  var origin = (location.protocol === "http:" || location.protocol === "https:")
+    ? "&origin=" + encodeURIComponent(location.origin) : "";
+  $("yt").src = "https://www.youtube.com/embed/" + id +
+    "?autoplay=1&mute=1&playsinline=1&rel=0&controls=0&loop=1&playlist=" + id + origin;
+  persist();
+}
+play(currentId);
+/* 기본 풍경 영상은 10분마다 다음 영상으로 (사용자가 직접 넣은 영상은 유지) */
+setInterval(function(){
+  if (DEFAULT_VIDEOS.indexOf(currentId) >= 0) {
+    videoIdx = (DEFAULT_VIDEOS.indexOf(currentId) + 1) % DEFAULT_VIDEOS.length;
+    play(DEFAULT_VIDEOS[videoIdx]);
+  }
+}, 10 * 60 * 1000);
+
+function tickClock(){
+  var d = new Date();
+  $("clock").textContent = d.toLocaleTimeString("ko-KR",
+    {hour:"2-digit",minute:"2-digit",hour12:false});
+  $("date").textContent = d.toLocaleDateString("ko-KR",
+    {month:"long",day:"numeric",weekday:"long"});
+}
+tickClock(); setInterval(tickClock, 10000);
+
+function rotateNotice(){
+  $("notice").textContent = notices[noticeIdx % notices.length];
+  noticeIdx++;
+}
+rotateNotice(); setInterval(rotateNotice, 8000);
+
+function weatherText(code){
+  if (code === 0) return "맑음";
+  if (code <= 2) return "대체로 맑음";
+  if (code === 3) return "흐림";
+  if (code === 45 || code === 48) return "안개";
+  if (code >= 51 && code <= 57) return "이슬비";
+  if ((code >= 61 && code <= 67) || (code >= 80 && code <= 82)) return "비";
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return "눈";
+  if (code >= 95) return "천둥번개";
+  return "";
+}
+function loadWeather(){
+  var c = CITIES[cityIdx % CITIES.length]; cityIdx++;
+  fetch("https://api.open-meteo.com/v1/forecast?latitude=" + c.la + "&longitude=" + c.lo +
+        "&current=temperature_2m,weather_code&timezone=Asia%2FSeoul")
+    .then(function(r){ return r.json(); })
+    .then(function(j){
+      var cur = j.current;
+      $("weather").textContent = c.n + " " + Math.round(cur.temperature_2m) + "℃ " +
+        weatherText(cur.weather_code);
+    })
+    .catch(function(){ /* 실패 시 이전 표시 유지, 다음 도시에서 재시도 */ });
+}
+loadWeather(); setInterval(loadWeather, 15000);
+
+function setTicker(items){
+  if (items && items.length) $("ticker").textContent = items.join("   •   ");
+}
+function loadNews(){
+  /* 1순위: 뉴시스 속보 RSS 직접 수신 (CORS 허용 확인됨) */
+  fetch("https://www.newsis.com/RSS/sokbo.xml")
+    .then(function(r){ return r.text(); })
+    .then(function(xml){
+      var doc = new DOMParser().parseFromString(xml, "text/xml");
+      var titles = Array.prototype.map.call(
+        doc.querySelectorAll("item > title"),
+        function(el){ return el.textContent.trim(); }).filter(Boolean).slice(0, 15);
+      if (!titles.length) throw new Error("empty");
+      setTicker(titles);
+    })
+    .catch(function(){
+      /* 2순위: rss2json 경유 구글뉴스 */
+      var rss = encodeURIComponent("https://news.google.com/rss?hl=ko&gl=KR&ceid=KR:ko");
+      return fetch("https://api.rss2json.com/v1/api.json?rss_url=" + rss)
+        .then(function(r){ return r.json(); })
+        .then(function(j){
+          setTicker((j.items || []).map(function(i){ return i.title; }).slice(0, 15));
+        });
+    })
+    .catch(function(){ /* 둘 다 실패하면 기존 자막 유지, 5분 뒤 재시도 */ });
+}
+loadNews(); setInterval(loadNews, 5 * 60 * 1000);
+
+$("gear").addEventListener("click", function(){
+  $("noticeInput").value = notices.join("\n");
+  $("panel").classList.add("open");
+});
+$("playNow").addEventListener("click", function(){
+  var id = videoId($("ytUrl").value);
+  if (!id) { $("status").textContent = "유튜브 영상 주소를 확인해 주세요. 채널 주소(@채널명/live)만으로는 재생할 수 없어요."; return; }
+  play(id);
+  $("status").textContent = "지금 이 영상으로 바꿔 재생 중입니다.";
+});
+$("nextVideo").addEventListener("click", function(){
+  videoIdx = (videoIdx + 1) % DEFAULT_VIDEOS.length;
+  play(DEFAULT_VIDEOS[videoIdx]);
+  $("status").textContent = "기본 풍경 영상으로 바꿨습니다.";
+});
+$("saveClose").addEventListener("click", function(){
+  var lines = $("noticeInput").value.split("\n").map(function(s){ return s.trim(); }).filter(Boolean);
+  if (lines.length) { notices = lines; noticeIdx = 0; rotateNotice(); }
+  persist();
+  $("panel").classList.remove("open");
+});
+document.addEventListener("keydown", function(e){
+  if (e.key === "Escape") $("panel").classList.remove("open");
+});
+</script>
+</body>
+</html>
