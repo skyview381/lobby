@@ -26,7 +26,34 @@
   </script>
 <link rel="icon" href="data:,">
 <title>스카이뷰 로비 디스플레이</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
+<script id="skyview-tv-detect">
+  /* 안드로이드 TV 경량 모드 분리: 첫 화면을 그리기 전에 판정해
+     블러·그림자 같은 무거운 효과가 TV에서 한 번도 켜지지 않게 한다.
+     주소 뒤 ?tv=1 이면 강제 TV 모드, ?tv=0 이면 컴퓨터용 화면. */
+  (() => {
+    try {
+      const q = new URLSearchParams(location.search).get("tv");
+      if (q === "0") return;
+      const ua = navigator.userAgent || "";
+      const tvUa = /Android TV|Google TV|SmartTV|SMART-TV|Tizen|Web0S|webOS|BRAVIA|AFT[A-Z]|CrKey|HbbTV|NetCast|VIDAA|Viera|TV Safari/i.test(ua);
+      const remoteLike = window.screen && window.screen.width >= 1280 &&
+        navigator.maxTouchPoints === 0 &&
+        window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+      if (q === "1" || document.documentElement.dataset.hatchTarget === "tv" || tvUa || remoteLike) {
+        document.documentElement.classList.add("tv");
+      }
+    } catch (e) {}
+  })();
+</script>
+<script>
+  /* 웹폰트는 컴퓨터용 화면에서만 받는다. TV는 시스템 글꼴로 가볍게. */
+  if (!document.documentElement.classList.contains("tv")) {
+    var fontLink = document.createElement("link");
+    fontLink.rel = "stylesheet";
+    fontLink.href = "https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css";
+    document.head.appendChild(fontLink);
+  }
+</script>
 <link rel="preconnect" href="https://www.youtube.com">
 <link rel="preconnect" href="https://i.ytimg.com">
 <style>
@@ -314,38 +341,88 @@
   .tvField { background: #1f2937; border-radius: 16px; padding: 14px 16px; }
   .tvField label { display: block; font-size: 16px; font-weight: 800; margin-bottom: 9px; }
   .tvField select { font-size: 16.5px; }
-  /* TV는 성능이 약해 블러를 끄고, 오버스캔(화면 가장자리 잘림)을 피해 안쪽으로 들인다 */
-  body.tv .bar, body.tv #hoverBar, body.tv #gear, body.tv #modal {
-    -webkit-backdrop-filter: none; backdrop-filter: none;
+  /* ── 안드로이드 TV 경량 모드 (html.tv) ─────────────────────
+     컴퓨터용 화면과 분리해 TV에서만 적용된다.
+     블러·그림자·그라데이션·반투명·마스크·전환 효과를 모두 끄고
+     단색 배경만 써서, 자막이 흘러도 영상 재생에 부담을 주지 않는다.
+     상·하단 바는 화면 맨 위/맨 아래에 붙이고 높이와 글씨를
+     기존 TV 모드의 절반 수준으로 줄여 풍경 영상이 주인공이 되게 한다. */
+  html.tv body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  html.tv *, html.tv *::before, html.tv *::after {
+    box-shadow: none !important;
+    text-shadow: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
   }
-  body.tv .bar {
-    left: 2vw; right: 2vw; height: clamp(48px, 6.8vh, 72px);
-    background: rgba(9, 13, 23, .8);
+  html.tv #stage { background: #000; }
+  html.tv .bar {
+    left: 0; right: 0;
+    height: clamp(24px, 3.4vh, 36px);
+    padding: 2px 6px; gap: 6px;
+    border-radius: 0;
+    background: #0a0f1a;
   }
-  body.tv #topBar { top: 2vh; }
-  body.tv #botBar { bottom: 2vh; }
-  body.tv .tickerTrack { font-size: clamp(18px, 1.8vw, 32px); }
-  body.tv .label { font-size: clamp(15px, 1.45vw, 24px); }
-  body.tv .chip { font-size: clamp(14px, 1.35vw, 22px); }
-  body.tv #gear {
-    top: calc(2vh + clamp(48px, 6.8vh, 72px) + 12px); right: 2vw;
-    width: 56px; height: 56px; font-size: 26px; background: rgba(10,15,26,.75);
+  html.tv #topBar { top: 0; }
+  html.tv #botBar { bottom: 0; }
+  html.tv .label {
+    padding: 0 10px; gap: 4px; border-radius: 4px;
+    font-size: clamp(11px, .8vw, 14px); font-weight: 700;
+    background-image: none;
   }
-  body.tv #hoverBar { bottom: calc(2vh + clamp(48px, 6.8vh, 72px) + 14px); background: rgba(10,15,26,.88); }
-  body.tv .ctlBtn { min-width: 54px; height: 54px; font-size: 18px; padding: 0 20px; }
-  body.tv #nowPlaying { font-size: 17px; }
-  body.tv .panel { width: min(980px, 94vw); max-height: 92dvh; }
-  body.tv .panel h3 { font-size: 20px; }
-  body.tv .btn, body.tv input[type="text"], body.tv textarea, body.tv select { min-height: 52px; font-size: 18px; }
-  body.tv .plBtn { min-width: 48px; height: 48px; font-size: 16px; }
-  body.tv .hint, body.tv .panel .sub { font-size: 16px; }
-  /* TV 모드 포커스: 위 TV 규칙보다 우선해 멀리서도 보이게 */
-  body.tv button:focus, body.tv a:focus, body.tv select:focus,
-  body.tv input:focus, body.tv textarea:focus, body.tv [tabindex]:focus {
-    outline: 4px solid #fbbf24; outline-offset: 3px;
+  html.tv #noticeLabel { background: #c93a32; }
+  html.tv #newsLabel { background: #0b6fa4; }
+  html.tv .tickerWrap {
+    -webkit-mask-image: none; mask-image: none;
+    contain: layout paint;
   }
-  body.tv #gear:focus { opacity: 1; background: #d97706; transform: scale(1.15); }
-  body.tv .ctlBtn:focus { background: #d97706; }
+  html.tv .tickerTrack {
+    font-size: clamp(12px, .95vw, 17px); font-weight: 600;
+    will-change: transform; backface-visibility: hidden;
+  }
+  html.tv .sep { margin: 0 14px; }
+  html.tv .chip {
+    padding: 0 8px; gap: 5px; border-radius: 4px;
+    font-size: clamp(11px, .75vw, 13px);
+    background: #16233c;
+  }
+  html.tv #clockChip { background: #111827; }
+  html.tv #weatherInner { transition: none; }
+  /* 설정 버튼·호버 컨트롤도 단색으로, 전환 없이 즉시 나타나고 사라진다 */
+  html.tv #gear {
+    top: calc(clamp(24px, 3.4vh, 36px) + 8px); right: 10px;
+    width: 40px; height: 40px; font-size: 19px;
+    background: #111827; transition: none;
+  }
+  html.tv #hoverBar {
+    bottom: calc(clamp(24px, 3.4vh, 36px) + 8px);
+    padding: 5px 8px; background: #111827; transition: none;
+  }
+  html.tv .ctlBtn {
+    min-width: 44px; height: 44px; font-size: 15px; padding: 0 14px;
+    background: #334155;
+  }
+  html.tv #nowPlaying { font-size: 14px; }
+  html.tv #ytOpenPill {
+    top: calc(clamp(24px, 3.4vh, 36px) + 8px); right: 10px;
+    padding: 7px 13px; font-size: 14px; background: #c62828;
+  }
+  html.tv #playOverlay { background: rgba(2,6,16,.55); }
+  html.tv #playOverlay .playCircle { background: #c62828; }
+  html.tv #modal { background: rgba(2,6,16,.92); }
+  html.tv #speedPreview { background: #16233c; }
+  html.tv #speedPreviewInner { animation: none; padding-left: 16px; }
+  /* 설정창은 리모컨 조작을 위해 글자 크기를 유지한다 */
+  html.tv .panel { width: min(980px, 94vw); max-height: 92dvh; }
+  html.tv .panel h3 { font-size: 19px; }
+  html.tv .btn, html.tv input[type="text"], html.tv textarea, html.tv select { min-height: 50px; font-size: 17px; }
+  html.tv .plBtn { min-width: 46px; height: 46px; font-size: 15px; }
+  html.tv .hint, html.tv .panel .sub { font-size: 15.5px; }
+  html.tv button:focus, html.tv a:focus, html.tv select:focus,
+  html.tv input:focus, html.tv textarea:focus, html.tv [tabindex]:focus {
+    outline: 3px solid #fbbf24; outline-offset: 2px;
+  }
+  html.tv #gear:focus { opacity: 1; background: #d97706; transform: scale(1.08); }
+  html.tv .ctlBtn:focus { background: #d97706; }
 </style>
 </head>
 <body>
@@ -390,13 +467,13 @@
     <h2 id="modalTitle">⚙ 스카이뷰 디스플레이 설정</h2>
     <p class="sub">재생목록, 자막 속도, 날씨 지역을 여기서 바꿀 수 있습니다. 설정과 추가한 동영상 파일은 이 기기(브라우저)에 저장되어 다음에 열 때도 그대로 재생됩니다.</p>
 
-    <h3>📺 구글 TV 재생 (버퍼링 줄이기)</h3>
+    <h3>📺 안드로이드 TV 재생 (버퍼링 줄이기)</h3>
     <div class="tvGrid">
       <div class="tvField">
         <label for="qualitySel">유튜브 화질 상한</label>
         <select id="qualitySel">
-          <option value="large">480p — 가장 안정적</option>
-          <option value="hd720">720p — 권장 (TV 기본)</option>
+          <option value="large">480p — 가장 안정적 (안드로이드 TV 기본)</option>
+          <option value="hd720">720p — 선명 (컴퓨터 기본)</option>
           <option value="hd1080">1080p — 선명하지만 버퍼링 가능</option>
           <option value="default">자동 — 유튜브가 결정</option>
         </select>
@@ -671,6 +748,8 @@
      ?tv=0 이면 끈다. TV 모드에서는 블러를 끄고 글자를 키우며
      뉴스 수신을 나눠 받아 영상 버퍼링과 겹치지 않게 한다. */
   function detectTv() {
+    /* <head>의 조기 판정(html.tv)과 같은 결과를 쓴다 */
+    if (document.documentElement.classList.contains("tv")) return true;
     if (document.documentElement.dataset.hatchTarget === "tv") return true;
     try {
       var q = new URLSearchParams(window.location.search).get("tv");
@@ -688,7 +767,10 @@
     } catch (e) { return false; }
   }
   var isTV = detectTv();
-  if (isTV) document.body.classList.add("tv");
+  if (isTV) {
+    document.documentElement.classList.add("tv");
+    document.body.classList.add("tv");
+  }
 
   /* ── 상태 (이 기기에 저장) ── */
   /* v2: 새 기본 재생목록을 기존 저장 설정보다 우선 적용한다.
@@ -721,12 +803,19 @@
     weatherCycle: saved.weatherCycle !== false,
     weatherSec: saved.weatherSec || 8,
     playMode: saved.playMode || (saved.rotateMin ? String(saved.rotateMin) : "next"),
-    /* 화질 상한 기본 720p: 구글 TV에서 버퍼링을 줄이는 핵심 설정 */
-    ytQuality: saved.ytQuality || "hd720",
+    /* 화질 상한 기본값: 안드로이드 TV는 480p(버퍼링 최소), 컴퓨터는 720p */
+    ytQuality: saved.ytQuality || (isTV ? "large" : "hd720"),
     refreshHours: (saved.refreshHours === undefined || saved.refreshHours === null)
       ? 12 : Number(saved.refreshHours),
-    index: migratedFromV1 ? 0 : (saved.index || 0)
+    index: migratedFromV1 ? 0 : (saved.index || 0),
+    tvLiteV1: !!saved.tvLiteV1
   };
+  /* 경량 모드 첫 적용 시 한 번만 TV 화질을 480p로 내린다.
+     이후 설정에서 올리면 그 선택이 그대로 유지된다. */
+  if (isTV && !state.tvLiteV1) {
+    state.ytQuality = "large";
+    state.tvLiteV1 = true;
+  }
   function persist() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
 
   /* ── 동영상 파일 저장소 (IndexedDB, 이 기기에만 저장) ── */
@@ -1338,12 +1427,19 @@
     }
     function step(ts) {
       if (last === null) last = ts;
-      /* TV에서는 자막을 초당 30프레임으로 제한해 영상 재생에 CPU를 양보 */
+      /* TV 경량 모드: 자막을 초당 30프레임으로 제한하고 속도도 낮춰
+         영상 재생에 CPU/GPU를 양보한다. 설정창이 열려 있거나 화면이
+         가려져 있으면 자막을 멈춘다. 이동은 transform만 사용한다. */
       if (isTV && ts - last < 33) { requestAnimationFrame(step); return; }
       var dt = Math.min(ts - last, 100); last = ts;
+      if (isTV && (document.hidden || $("modal").classList.contains("open"))) {
+        requestAnimationFrame(step);
+        return;
+      }
       if (!reduced && half > 0) {
-        offset = (offset + getSpeed() * dt / 1000) % half;
-        trackEl.style.transform = "translateX(" + (-offset) + "px)";
+        var speed = isTV ? Math.min(getSpeed() * 0.75, 90) : getSpeed();
+        offset = (offset + speed * dt / 1000) % half;
+        trackEl.style.transform = "translate3d(" + (-Math.round(offset)) + "px,0,0)";
       }
       requestAnimationFrame(step);
     }
@@ -1561,7 +1657,8 @@
       $("weatherChip").title = CITIES[key].n + " 날씨" + (weatherLive ? " (실시간)" : " · " + BAKED_AT + " 기준");
       inner.classList.remove("fade");
     }
-    if (fade) { inner.classList.add("fade"); setTimeout(paint, 460); }
+    /* TV 경량 모드에서는 페이드 없이 즉시 교체 */
+    if (fade && !isTV) { inner.classList.add("fade"); setTimeout(paint, 460); }
     else paint();
   }
   function startWeatherCycle() {
@@ -1943,8 +2040,8 @@
     $("qualitySel").value = state.ytQuality;
     $("refreshSel").value = String(state.refreshHours);
     $("deviceNote").textContent = isTV
-      ? "구글 TV로 감지되어 TV 모드(큰 글자·가벼운 화면)로 동작 중입니다."
-      : "TV 브라우저에서 열면 TV 모드(큰 글자·가벼운 화면)가 자동으로 켜집니다.";
+      ? "안드로이드 TV 경량 모드로 동작 중입니다. 얇은 단색 바, 느린 자막, 480p 기본으로 버퍼링을 줄입니다."
+      : "안드로이드 TV에서 열면 경량 모드(얇은 단색 바)가 자동으로 켜집니다. 주소 뒤에 ?tv=1 을 붙여도 켜집니다.";
     $("buildingName").value = state.buildingName;
     $("noticeInput").value = state.notices.join("\n");
     $("newsManual").value = state.manualNews;
@@ -2099,7 +2196,8 @@
       notices: DEFAULT_NOTICES.slice(), manualNews: "",
       noticeSpeed: 90, newsSpeed: 90,
       cities: DEFAULT_CITIES.slice(), weatherCycle: true, weatherSec: 8,
-      playMode: "next", ytQuality: "hd720", refreshHours: 12, index: 0
+      playMode: "next", ytQuality: isTV ? "large" : "hd720", refreshHours: 12, index: 0,
+      tvLiteV1: true
     };
     sessionQualityCap = null;
     schedulePageRefresh();
