@@ -7,7 +7,39 @@
 <meta name="referrer" content="no-referrer-when-downgrade">
 <link rel="icon" href="data:,">
 <title>스카이뷰 세로 디스플레이</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
+<script id="skyview-tv-detect">
+  /* 안드로이드 TV 경량 모드 분리: 첫 화면을 그리기 전에 판정해
+     블러·그림자 같은 무거운 효과가 TV에서 한 번도 켜지지 않게 한다.
+     주소 뒤 ?tv=1 이면 강제 TV 모드, ?tv=0 이면 컴퓨터용 화면. */
+  (function () {
+    try {
+      var q = new URLSearchParams(location.search).get("tv");
+      if (q === "0") return;
+      var ua = navigator.userAgent || "";
+      var tvUa = /Android TV|Google TV|SmartTV|SMART-TV|Tizen|Web0S|webOS|BRAVIA|AFT[A-Z]|CrKey|HbbTV|NetCast|VIDAA|Viera|TV Safari/i.test(ua);
+      /* 세로 전용 앱(WebView)은 UA에 TV 표시가 없을 수 있다:
+         안드로이드 WebView + 큰 화면 + 터치 없음이면 TV로 본다. */
+      var appTv = /Android/i.test(ua) && /; wv\)/.test(ua) &&
+        window.screen && Math.max(window.screen.width, window.screen.height) >= 1280 &&
+        navigator.maxTouchPoints === 0;
+      var remoteLike = window.screen && window.screen.width >= 1280 &&
+        navigator.maxTouchPoints === 0 &&
+        window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+      if (q === "1" || document.documentElement.dataset.hatchTarget === "tv" || tvUa || appTv || remoteLike) {
+        document.documentElement.classList.add("tv");
+      }
+    } catch (e) {}
+  })();
+</script>
+<script>
+  /* 웹폰트는 컴퓨터용 화면에서만 받는다. TV는 시스템 글꼴로 가볍게. */
+  if (!document.documentElement.classList.contains("tv")) {
+    var fontLink = document.createElement("link");
+    fontLink.rel = "stylesheet";
+    fontLink.href = "https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css";
+    document.head.appendChild(fontLink);
+  }
+</script>
 <link rel="preconnect" href="https://www.youtube.com">
 <link rel="preconnect" href="https://i.ytimg.com">
 <style>
@@ -633,6 +665,113 @@
   #hoverBar {
     bottom: calc(clamp(64px, 13.5cqw, 96px) + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
   }
+  /* ══ 반응형 글자 크기: 화면 높이가 아니라 세로 패널 너비 기준 ══
+     1080x1920 / 720x1280 / 회전 앱(가로 뷰포트) 어느 해상도에서도
+     글자가 패널 너비에 비례해 자동으로 조절된다.
+     cqw를 모르는 옛 WebView에서는 vw 선언이 대신 쓰인다. */
+  #stage {
+    --top-h: 37vh; --top-h: 37dvh;
+    width: min(100vw, 56.25vh); width: min(100vw, 56.25dvh);
+    height: 100vh; height: 100dvh;
+  }
+  #ytFrame, #localVideo {
+    width: calc((100vh - var(--top-h)) * 1.7778);
+    height: calc(100vh - var(--top-h));
+    width: max(100cqw, calc((100dvh - var(--top-h)) * 1.7778));
+    height: max(calc(100dvh - var(--top-h)), 56.25cqw);
+  }
+  body.fit-video #ytFrame, body.fit-video #localVideo {
+    width: 100vw; height: 56.25vw;
+    width: 100cqw; height: 56.25cqw;
+  }
+  /* 상단 한 줄 바: 날짜·시간(왼쪽, 넘치면 말줄임) + 날씨(오른쪽 고정).
+     두 덩어리가 한 줄에서 절대 겹치지 않는다. */
+  .hudPanel {
+    font-size: clamp(12px, 2.6vw, 28px);
+    font-size: clamp(12px, 2.6cqw, 28px);
+    flex-wrap: nowrap;
+  }
+  .hudLeft {
+    flex: 1 1 auto; min-width: 0; overflow: hidden;
+    text-overflow: ellipsis; white-space: nowrap;
+  }
+  #clockDate, #clockTime, #wCity, #wTemp, #wIcon, #wDesc { white-space: nowrap; }
+  #weatherInner { flex: 0 0 auto; }
+  @container (max-width: 640px) { #wDesc { display: none; } }
+  @container (max-width: 430px) {
+    #wCity { display: none; }
+    .hudPanel { font-size: 12.5px; }
+  }
+  /* 뉴스: 글씨를 줄이고 줄간격을 좁힌다. 행 높이는 두 줄 글자보다
+     항상 크게 잡고(아래 newsPerPage 계산과 맞춤), 행 밖으로 넘치는
+     글자는 잘라내어 다음 줄과 겹치지 않게 한다. */
+  .label {
+    font-size: clamp(12px, 2.2vw, 24px);
+    font-size: clamp(12px, 2.2cqw, 24px);
+  }
+  #newsList {
+    font-size: clamp(13px, 2.55vw, 27px);
+    font-size: clamp(13px, 2.55cqw, 27px);
+  }
+  #newsList li { gap: 1.8cqw; padding: .3cqw .2cqw; overflow: hidden; }
+  .newsRank { min-width: 1.6em; height: 1.6em; font-size: .78em; }
+  .newsCat { font-size: .58em; padding: .25em .6em; }
+  .newsText { line-height: 1.22; max-height: 2.44em; }
+  /* 제일 밑 공지 한 줄도 너비 기준으로 */
+  #noticeBar .label {
+    font-size: clamp(12px, 2.3vw, 24px);
+    font-size: clamp(12px, 2.3cqw, 24px);
+  }
+  #noticeBar .tickerWrap { height: clamp(22px, 4.6cqw, 38px); }
+  #noticeTrack {
+    font-size: clamp(13px, 2.7vw, 28px);
+    font-size: clamp(13px, 2.7cqw, 28px);
+  }
+
+  /* ══ 안드로이드 TV 경량 모드 (html.tv) ══
+     가로 안드로이드 버전과 같은 방식: 블러·그림자·그라데이션·전환
+     효과를 모두 끄고 단색만 써서 영상 재생에 부담을 주지 않는다. */
+  html.tv body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  html.tv *, html.tv *::before, html.tv *::after {
+    box-shadow: none !important;
+    text-shadow: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    transition: none !important;
+    animation: none !important;
+  }
+  html.tv body { background: #000; }
+  html.tv #stage { background: #050b18; }
+  html.tv #topZone { background: #07172e; }
+  html.tv .bar, html.tv .hudPanel { background: #0d1b30; border-color: #1e3a5f; }
+  html.tv .label { background-image: none; }
+  html.tv #noticeLabel { background: #c93a32; }
+  html.tv #newsLabel { background: #0b6fa4; }
+  html.tv #noticeBar { background: rgba(8, 18, 36, .88); border: none; }
+  html.tv .tickerWrap { -webkit-mask-image: none; mask-image: none; }
+  html.tv #hoverBar { background: #111827; }
+  html.tv .ctlBtn { background: #334155; min-height: 44px; }
+  html.tv #ytOpenPill { background: #c62828; }
+  html.tv #playOverlay { background: rgba(2,6,16,.55); }
+  html.tv #playOverlay .playCircle { background: #c62828; }
+  html.tv #modal { background: rgba(2,6,16,.92); }
+  html.tv #speedPreview { background: #16233c; }
+  /* 설정 버튼은 평소 숨기고, 리모컨/마우스 조작 때만 잠깐 보인다 */
+  html.tv #gear { opacity: 0; pointer-events: none; background: #111827; }
+  html.tv body.show-ui #gear, html.tv #gear:focus { opacity: .95; pointer-events: auto; }
+  /* 설정창은 리모컨 조작을 위해 글자와 버튼을 크게 유지한다 */
+  html.tv .panel { width: min(980px, 94vw); max-height: 92vh; max-height: 92dvh; }
+  html.tv .panel h3 { font-size: 19px; }
+  html.tv .btn, html.tv input[type="text"], html.tv textarea, html.tv select {
+    min-height: 50px; font-size: 17px;
+  }
+  html.tv .plBtn { min-width: 46px; height: 46px; font-size: 15px; }
+  html.tv .hint, html.tv .panel .sub { font-size: 15.5px; }
+  html.tv button:focus, html.tv a:focus, html.tv select:focus,
+  html.tv input:focus, html.tv textarea:focus, html.tv [tabindex]:focus {
+    outline: 3px solid #fbbf24; outline-offset: 2px;
+  }
+  html.tv .ctlBtn:focus { background: #d97706; }
 </style>
 </head>
 <body>
@@ -696,6 +835,18 @@
   <div class="panel">
     <h2 id="modalTitle">⚙ 스카이뷰 세로 디스플레이 설정</h2>
     <p class="sub">제일 위에는 날짜·시간·날씨 한 줄 바가 고정되고, 그 아래 실시간 뉴스 제목 3~5줄과 동영상이 나오고, 제일 밑에는 공지사항이 한 줄로 떠 있는 세로 화면입니다. 재생목록, 화면 비율, 뉴스 교체 간격, 날씨 지역을 여기서 바꿀 수 있습니다. 설정과 추가한 동영상 파일은 이 기기(브라우저)에 저장되어 다음에 열 때도 그대로 재생됩니다.</p>
+
+    <h3>📺 안드로이드 TV 재생 (버퍼링 줄이기)</h3>
+    <div class="row">
+      <select id="qualitySel" style="flex:1;min-width:220px;width:auto" aria-label="유튜브 화질 상한">
+        <option value="large">480p — 가장 안정적 (안드로이드 TV 기본)</option>
+        <option value="hd720">720p — 선명 (컴퓨터 기본)</option>
+        <option value="hd1080">1080p — 선명하지만 버퍼링 가능</option>
+        <option value="default">자동 — 유튜브가 결정</option>
+      </select>
+    </div>
+    <p class="hint"><span id="deviceNote"></span> 버퍼링이 심하면 화질 상한을 <b>480p</b>로 낮춰보세요. 재생 중 오래 멈추면 화질을 한 단계씩 자동으로 낮춰 이어서 재생하고, 그래도 안 되면 다음 영상으로 넘어갑니다.<br>
+    리모컨: <b>방향키</b>로 이동, <b>확인(OK)</b>으로 선택·설정 열기, <b>뒤로/ESC</b>로 설정 닫기. 유튜브 광고는 영상 자체에 붙은 광고라 이 화면에서 제거할 수 없습니다.</p>
 
     <h3>🎬 재생목록 <span id="plCount" style="color:#94a3b8;font-size:14px;font-weight:600"></span></h3>
     <div class="row">
@@ -960,6 +1111,36 @@
      공개 링크(https) 등 일반 브라우저에서는 임베드로 바로 재생된다. */
   var opaqueOrigin = (window.origin === "null");
 
+  /* 구글 TV(안드로이드 TV) 감지. <head>의 조기 판정(html.tv)과 같은
+     결과를 쓴다. 주소 뒤에 ?tv=1 을 붙이면 강제로 TV 모드, ?tv=0 이면 끈다.
+     TV 모드에서는 효과를 끄고 화질을 480p로 낮춰 버퍼링을 줄인다. */
+  function detectTv() {
+    if (document.documentElement.classList.contains("tv")) return true;
+    if (document.documentElement.dataset.hatchTarget === "tv") return true;
+    try {
+      var q = new URLSearchParams(window.location.search).get("tv");
+      if (q === "1") return true;
+      if (q === "0") return false;
+    } catch (e) {}
+    var ua = navigator.userAgent || "";
+    if (/Android TV|Google TV|SmartTV|SMART-TV|Tizen|Web0S|webOS|BRAVIA|AFT[A-Z]|CrKey|HbbTV|NetCast|VIDAA|Viera|TV Safari/i.test(ua))
+      return true;
+    if (/Android/i.test(ua) && /; wv\)/.test(ua) && window.screen &&
+        Math.max(window.screen.width, window.screen.height) >= 1280 &&
+        navigator.maxTouchPoints === 0)
+      return true;
+    try {
+      return window.screen && window.screen.width >= 1280 &&
+        navigator.maxTouchPoints === 0 &&
+        window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+    } catch (e) { return false; }
+  }
+  var isTV = detectTv();
+  if (isTV) {
+    document.documentElement.classList.add("tv");
+    document.body.classList.add("tv");
+  }
+
   /* ── 상태 (이 기기에 저장) ── */
   var KEY = "skyview_portrait_display_v2";
   var OLD_KEY = "skyview_portrait_display_v1";
@@ -1007,8 +1188,17 @@
     newsLayoutV4: true,
     newsLayoutV5: true,
     videoFit: saved.videoFit || "cover",
+    /* 화질 상한 기본값: 안드로이드 TV는 480p(버퍼링 최소), 컴퓨터는 720p */
+    ytQuality: saved.ytQuality || (isTV ? "large" : "hd720"),
+    tvLiteV1: !!saved.tvLiteV1,
     index: saved.index || 0
   };
+  /* 경량 모드 첫 적용 시 한 번만 TV 화질을 480p로 내린다.
+     이후 설정에서 올리면 그 선택이 그대로 유지된다. */
+  if (isTV && !state.tvLiteV1) {
+    state.ytQuality = "large";
+    state.tvLiteV1 = true;
+  }
   function persist() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
 
   /* ── 동영상 파일 저장소 (IndexedDB, 이 기기에만 저장) ── */
@@ -1054,7 +1244,43 @@
     if (item.type === "file") return "동영상 파일";
     return "유튜브 " + (parseYtId(item.url) || item.url);
   }
-  var muted = true;
+  var muted = true;   /* 음소거 자동재생 유지 (TV 브라우저 자동재생 조건) */
+  /* ── 유튜브 화질 상한 ──────────────────────────────
+     설정값(TV 기본 480p)을 넘지 않게 막아 버퍼링을 줄인다.
+     오래 멈추면 이번 실행 동안만 한 단계씩 더 낮춘다(설정값은 그대로). */
+  var QUALITY_RANK = { tiny: 0, small: 1, medium: 2, large: 3, hd720: 4, hd1080: 5, highres: 6, default: 99 };
+  var QUALITY_STEPS = ["hd1080", "hd720", "large", "medium"];
+  var sessionQualityCap = null;
+  function effectiveQuality() { return sessionQualityCap || state.ytQuality || "hd720"; }
+  function qualityLabel(q) {
+    return { large: "480p", hd720: "720p", hd1080: "1080p", medium: "360p", default: "자동" }[q] || q;
+  }
+  function enforceQuality(force) {
+    var eff = effectiveQuality();
+    if (eff === "default" || localMode || !ytCurrentId) return;
+    if (ytPlayer) {
+      try {
+        var cur = ytPlayer.getPlaybackQuality ? ytPlayer.getPlaybackQuality() : null;
+        if (!force && cur && QUALITY_RANK[cur] !== undefined &&
+            QUALITY_RANK[cur] <= QUALITY_RANK[eff]) return;
+        if (ytPlayer.setPlaybackQualityRange) ytPlayer.setPlaybackQualityRange("small", eff);
+        else if (ytPlayer.setPlaybackQuality) ytPlayer.setPlaybackQuality(eff);
+      } catch (e) {}
+    } else {
+      ytCommand("setPlaybackQuality", [eff]);
+    }
+  }
+  /* 버퍼링으로 오래 멈출 때 한 단계 낮춘다. 낮췄으면 true */
+  function downgradeQuality() {
+    var eff = effectiveQuality();
+    var at = QUALITY_STEPS.indexOf(eff);
+    var next = (eff === "default") ? "hd720"
+      : (at >= 0 && at < QUALITY_STEPS.length - 1) ? QUALITY_STEPS[at + 1] : null;
+    if (!next) return false;
+    sessionQualityCap = next;
+    enforceQuality(true);
+    return true;
+  }
   var rotateTimer = null;
   var errorStreak = 0;
   var manualMode = false;
@@ -1106,6 +1332,7 @@
       "&playsinline=1&rel=0&controls=" + (controls ? 1 : 0) +
       "&modestbranding=1&iv_load_policy=3&loop=" + loop +
       (loop ? "&playlist=" + id : "") + "&enablejsapi=1" +
+      (effectiveQuality() !== "default" ? "&vq=" + effectiveQuality() : "") +
       (startSec > 0 ? "&start=" + Math.floor(startSec) : "");
     var org = pageOrigin();
     if (org) url += "&origin=" + encodeURIComponent(org);
@@ -1228,6 +1455,7 @@
       rel: 0, playsinline: 1, modestbranding: 1, iv_load_policy: 3,
       fs: 0, disablekb: 1, enablejsapi: 1
     };
+    if (effectiveQuality() !== "default") vars.vq = effectiveQuality();
     var org = pageOrigin();
     if (org) vars.origin = org;
     if (startSec > 0) vars.start = Math.floor(startSec);
@@ -1239,6 +1467,7 @@
           onReady: function () {
             showYtFrame();
             applyMute();
+            enforceQuality(true);
             if (ytCurrentId && !localMode) ytCommand("playVideo");
             else if (ytPlayer && ytPlayer.pauseVideo) {
               try { ytPlayer.pauseVideo(); } catch (e) {}
@@ -1271,9 +1500,12 @@
       ytPendingId = null;
       if (ytPlayer && ytPlayer.loadVideoById) {
         try {
-          if (startSec > 0) ytPlayer.loadVideoById({ videoId: id, startSeconds: startSec });
-          else ytPlayer.loadVideoById(id);
+          var loadOpts = { videoId: id };
+          if (startSec > 0) loadOpts.startSeconds = startSec;
+          if (effectiveQuality() !== "default") loadOpts.suggestedQuality = effectiveQuality();
+          ytPlayer.loadVideoById(loadOpts);
           applyMute();
+          enforceQuality(true);
           ytCommand("playVideo");
           return;
         } catch (e) { ytPlayer = null; }
@@ -1323,7 +1555,7 @@
     if (typeof code !== "number") return;
     if (code !== ytLastState) { ytLastState = code; ytStateSince = Date.now(); }
     if (code === 1) {
-      if (!ytPlayingSince) ytPlayingSince = Date.now();
+      if (!ytPlayingSince) { ytPlayingSince = Date.now(); enforceQuality(false); }
       $("playOverlay").classList.remove("show");
     } else if (code !== 3) {
       ytPlayingSince = 0;
@@ -1380,20 +1612,34 @@
     }
     /* 15초 이상 안정적으로 재생됐을 때만 오류 연속 기록을 지운다 */
     if (ytPlayingSince && now - ytPlayingSince > 15000) errorStreak = 0;
+    /* 화질 상한을 넘겨 재생 중이면 다시 상한으로 내린다 */
+    if (ytLastState === 1) enforceQuality(false);
+    /* 음소거 자동재생까지 막힌 환경(TV WebView 등)에서는 한참 멈춰 있으면
+       리모컨 확인 버튼으로 누를 수 있는 재생 버튼을 보여준다 */
+    if (ytLastState === 2 && !manualMode && now - ytStateSince > 7000)
+      $("playOverlay").classList.add("show");
     var stuckFor = now - ytLastAdvanceAt;
     var need = false;
     if (ytLastState === 2 && !manualMode && now - ytStateSince > 3500) need = true;
     else if (ytLastState === 3 && stuckFor > 20000) need = true;
     else if ((ytLastState === -1 || ytLastState === 5) &&
-             (ytPlayer || ytMsgSeen) && now - ytStartedAt > 15000 && stuckFor > 15000) need = true;
+             now - ytStartedAt > 15000 && stuckFor > 15000) need = true;
     else if (ytLastState === 1 && ytTimeSeen && stuckFor > 12000) need = true;
     if (!need) return;
     if (now - ytLastRecoveryAt < 8000) return;
+    if ((ytLastState === 3 || ytLastState === 1) && downgradeQuality()) {
+      ytLastRecoveryAt = now;
+      ytLastAdvanceAt = now;
+      ytRecoveryStep = 0;
+      $("nowPlaying").textContent = "버퍼링으로 화질을 " +
+        qualityLabel(effectiveQuality()) + "로 낮춰 재생 중…";
+      return;
+    }
     ytLastRecoveryAt = now;
     ytRecoveryStep++;
     /* 상태 신호를 전혀 못 받는 임베드에서는 재생 중일 수 있으니
        새로고침/교체 같은 강한 조치는 하지 않는다 */
-    if (ytRecoveryStep >= 3 && !ytPlayer && !ytTimeSeen) {
+    if (ytRecoveryStep >= 3 && !ytPlayer && !ytTimeSeen && now - ytStartedAt < 30000) {
       ytRecoveryStep = 0;
       applyMute();
       ytCommand("playVideo");
@@ -1568,10 +1814,19 @@
     }
     function step(ts) {
       if (last === null) last = ts;
+      /* TV 경량 모드: 자막을 초당 30프레임으로 제한하고 속도도 낮춰
+         영상 재생에 CPU/GPU를 양보한다. 설정창이 열려 있거나 화면이
+         가려져 있으면 자막을 멈춘다. */
+      if (isTV && ts - last < 33) { requestAnimationFrame(step); return; }
       var dt = Math.min(ts - last, 100); last = ts;
+      if (isTV && (document.hidden || $("modal").classList.contains("open"))) {
+        requestAnimationFrame(step);
+        return;
+      }
       if (!reduced && half > 0) {
-        offset = (offset + getSpeed() * dt / 1000) % half;
-        trackEl.style.transform = "translateX(" + (-offset) + "px)";
+        var speed = isTV ? Math.min(getSpeed() * 0.75, 90) : getSpeed();
+        offset = (offset + speed * dt / 1000) % half;
+        trackEl.style.transform = "translate3d(" + (-Math.round(offset)) + "px,0,0)";
       }
       requestAnimationFrame(step);
     }
@@ -1605,7 +1860,10 @@
     var h = list ? list.clientHeight : 0;
     if (!h) return 4;
     var font = parseFloat(window.getComputedStyle(list).fontSize) || 17;
-    var per = Math.floor(h / (font * 2.5 + 4));
+    /* 행 하나에 두 줄 글자(줄간격 1.22 x 2줄 = 2.44em)와 여백이
+       들어가야 겹치지 않는다. 예전 2.5em 계산은 행이 글자보다 좁아
+       줄끼리 겹쳐 보였다. */
+    var per = Math.floor(h / (font * 2.72 + 2));
     return Math.max(3, Math.min(5, per));
   }
   function renderNewsPage() {
@@ -1642,7 +1900,7 @@
     if ($("modal").classList.contains("open")) return;
     var per = newsPerPage();
     if (newsItems.length <= per) return;
-    if (reduced) { newsPage++; renderNewsPage(); return; }
+    if (reduced || isTV) { newsPage++; renderNewsPage(); return; }
     newsSwapping = true;
     $("newsList").classList.add("swap");
     setTimeout(function () {
@@ -1916,7 +2174,7 @@
       $("weatherPanel").title = CITIES[key].n + " 날씨" + (weatherLive ? " (실시간)" : " · " + BAKED_AT + " 기준");
       inner.classList.remove("fade");
     }
-    if (fade) { inner.classList.add("fade"); setTimeout(paint, 460); }
+    if (fade && !isTV) { inner.classList.add("fade"); setTimeout(paint, 460); }
     else paint();
   }
   function startWeatherCycle() {
@@ -1929,9 +2187,9 @@
   /* ── 시계 ── */
   function tickClock() {
     var now = new Date();
-    var days = ["일요일", "월요일", "화요일", "수요일", "목요일", "금요일", "토요일"];
+    var days = ["일", "월", "화", "수", "목", "금", "토"];
     $("clockDate").textContent =
-      (now.getMonth() + 1) + "월 " + now.getDate() + "일 " + days[now.getDay()];
+      (now.getMonth() + 1) + "월 " + now.getDate() + "일 (" + days[now.getDay()] + ")";
     var hh = String(now.getHours()).padStart(2, "0");
     var mm = String(now.getMinutes()).padStart(2, "0");
     $("clockTime").textContent = hh + ":" + mm;
@@ -2154,7 +2412,8 @@
   function applyRatio() {
     var r = Math.min(48, Math.max(32, Number(state.topRatio) || 37));
     state.topRatio = r;
-    $("stage").style.setProperty("--top-h", r + "dvh");
+    var vhUnit = (window.CSS && CSS.supports && CSS.supports("height", "1dvh")) ? "dvh" : "vh";
+    $("stage").style.setProperty("--top-h", r + vhUnit);
     $("ratioRange").value = r;
     $("ratioVal").textContent = "상단 뉴스 " + r + "% · 하단 동영상 " + (100 - r) + "%";
     requestAnimationFrame(refreshNewsLayout);
@@ -2306,8 +2565,22 @@
     persist(); showWeather(false); startWeatherCycle();
   });
 
+  /* ── 설정: 화질 상한 ── */
+  $("qualitySel").addEventListener("change", function () {
+    state.ytQuality = this.value;
+    sessionQualityCap = null;
+    persist();
+    enforceQuality(true);
+    setStatus("유튜브 화질 상한을 " + qualityLabel(state.ytQuality) +
+      "로 바꿨어요. 버퍼링이 심하면 480p가 가장 안정적입니다.");
+  });
+
   /* ── 설정 모달 열기/닫기 ── */
   function fillSettings() {
+    $("qualitySel").value = state.ytQuality;
+    $("deviceNote").textContent = isTV
+      ? "안드로이드 TV 경량 모드로 동작 중입니다. 효과를 끄고 단색으로 표시하며, 화질은 480p가 기본입니다."
+      : "안드로이드 TV에서 열면 경량 모드가 자동으로 켜집니다. 주소 뒤에 ?tv=1 을 붙여도 켜집니다.";
     $("buildingName").value = state.buildingName;
     $("noticeInput").value = state.notices.join("\n");
     $("newsManual").value = state.manualNews;
@@ -2330,8 +2603,10 @@
   $("gear").addEventListener("click", openModal);
   $("modal").addEventListener("click", function (e) { if (e.target === this) closeModal(); });
   document.addEventListener("keydown", function (e) {
+    showUi();
     if (e.key === "Escape") closeModal();
     if ($("modal").classList.contains("open")) return;
+    if (e.key === "Enter" && document.activeElement === document.body) { openModal(); return; }
     if (e.key === "ArrowRight") { errorStreak = 0; playIndex(state.index + 1); }
     if (e.key === "ArrowLeft") { errorStreak = 0; playIndex(state.index - 1); }
   });
@@ -2343,7 +2618,7 @@
       notices: DEFAULT_NOTICES.slice(), manualNews: "", newsCats: DEFAULT_NEWS_CATS.slice(),
       noticeSpeed: 90, newsSpeed: 90,
       cities: DEFAULT_CITIES.slice(), weatherCycle: true, weatherSec: 8,
-      playMode: "next", topRatio: 37, newsLayoutV2: true, newsLayoutV3: true, newsLayoutV4: true, newsLayoutV5: true, videoFit: "cover", index: 0
+      playMode: "next", topRatio: 37, newsLayoutV2: true, newsLayoutV3: true, newsLayoutV4: true, newsLayoutV5: true, videoFit: "cover", ytQuality: isTV ? "large" : "hd720", tvLiteV1: isTV, index: 0
     };
     cityCursor = 0;
     persist(); fillSettings();
@@ -2372,8 +2647,8 @@
   showWeather(false);
   startWeatherCycle();
   playIndex(state.index || 0);
-  loadWeather();
-  loadNews();
+  setTimeout(loadWeather, isTV ? 4000 : 1500);
+  setTimeout(loadNews, isTV ? 9000 : 3000);
   setInterval(loadWeather, 15 * 60000);
   setInterval(loadNews, 10 * 60000);
 })();
