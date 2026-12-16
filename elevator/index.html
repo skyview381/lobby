@@ -1054,6 +1054,35 @@
     font-size: clamp(13px, 3cqw, 34px); padding: .42em .85em;
   }
   html:not(.tv) #noticeTrack { font-size: clamp(14px, 3.55cqw, 42px); }
+
+  /* ══ 꽉 채우기 영상 가운데 정렬 + 뉴스 글자 한 단계 축소 ══
+     꽉 채우기에서는 프레임이 영상 영역보다 훨씬 넓어지는데,
+     left/right:0 + margin:auto 방식은 영역보다 큰 프레임에서
+     자동 여백이 0으로 처리돼 영상이 왼쪽에 붙고 왼쪽 절반만
+     보였다. 프레임 너비·높이의 절반만큼 음수 여백을 줘서
+     (transform 없이) 영상 중심이 화면 가운데에 오게 한다.
+     -너비/2 = min(-50vw, -(높이×1.7778)/2) 로 계산한다. */
+  #ytFrame, #localVideo {
+    left: 50%; top: 50%; right: auto; bottom: auto;
+    margin-left: min(-50vw, calc((100dvh - var(--top-h)) * -0.8889));
+    margin-top: min(calc((100dvh - var(--top-h)) * -0.5), -28.125vw);
+  }
+  body.fit-video #ytFrame, body.fit-video #localVideo {
+    margin-left: -50vw; margin-top: -28.125vw;
+  }
+  /* 뉴스 제목만 한 단계(약 13%) 줄인다 */
+  html:not(.tv) #newsList {
+    font-size: clamp(12px, min(2.95cqw, calc((var(--top-h) - 22cqw) / 12)), 35px);
+  }
+  /* 날짜·시간만 한 단계(약 16%) 키운다. 날씨 글자는 그대로 두고,
+     폭이 모자라면 날짜·시간이 아니라 날씨 설명(wDesc)이 먼저
+     말줄임으로 줄어들어 날짜·시간은 잘리지 않는다.
+     (참고: body.fit-video는 '전체 보기'라 프레임 너비가 100vw이고,
+      클래스가 없는 기본 상태가 '꽉 채우기'다.) */
+  html:not(.tv) .hudPanel { gap: 1.4cqw; padding: 1.7cqw 2.2cqw; }
+  html:not(.tv) .hudLeft { font-size: 1.16em; flex: 0 0 auto; }
+  html:not(.tv) #weatherInner { flex: 0 1 auto; min-width: 0; }
+  html:not(.tv) #wDesc { flex: 0 1 auto; min-width: 0; }
 </style>
 </head>
 <body>
