@@ -560,15 +560,74 @@
   /* 설정 미리보기: 흐르는 자막 대신 교체 간격 안내 */
   #speedPreview { text-align: center; padding: 12px 16px; white-space: normal; }
   #speedPreviewInner { animation: none; padding-left: 0; }
+  /* ══ 날짜·시간·날씨: 화면 제일 위 고정 한 줄 바 (동영상 위 호버링 아님) ══
+     순서: 날짜·시간·날씨 바 → 공지사항 → 실시간 뉴스 → 동영상 */
+  #stage { --top-h: 40dvh; }
+  #hud {
+    position: relative; top: auto; left: auto; right: auto;
+    display: block; flex: 0 0 auto; pointer-events: auto;
+  }
+  .hudPanel {
+    width: 100%; justify-content: space-between; gap: 3cqw;
+    border-radius: 4.2cqw; padding: 1.6cqw 3.2cqw;
+    font-size: clamp(13px, 3.4cqw, 26px);
+    background: rgba(255,255,255,.055);
+    border: 1px solid rgba(147,197,253,.10);
+    box-shadow: 0 10px 28px rgba(0,0,0,.28);
+    text-shadow: none;
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+  }
+  .hudLeft { display: inline-flex; align-items: baseline; gap: .5em; min-width: 0; }
+  #weatherInner { flex-shrink: 0; }
+  /* 동영상 위에는 시간·날씨를 얹지 않는다: 버튼은 영상 상단 모서리에 */
+  #gear { top: 14px; right: 14px; }
+  #ytOpenPill { top: 14px; left: 14px; }
+  /* ══ 공지사항: 화면 제일 밑, 동영상 하단 가장자리에 호버링 한 줄 ══
+     순서: 고정 날짜·시간·날씨 바 → 실시간 뉴스 → 동영상 → 제일 밑 공지 호버링 */
+  #stage { --top-h: 37dvh; }
+  #noticeBar {
+    position: absolute; z-index: 20;
+    top: auto;
+    bottom: calc(clamp(8px, 2cqw, 20px) + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+    left: clamp(8px, 2.4cqw, 28px); right: clamp(8px, 2.4cqw, 28px);
+    flex: none; gap: 2.2cqw; padding: 1.4cqw 2.6cqw 1.4cqw 1.4cqw;
+    border: none; border-radius: 999px;
+    background: rgba(8, 18, 36, .42);
+    -webkit-backdrop-filter: blur(10px) saturate(1.15);
+    backdrop-filter: blur(10px) saturate(1.15);
+    box-shadow: 0 8px 24px rgba(0,0,0,.28);
+  }
+  #noticeBar .label { font-size: clamp(12.5px, 3.2cqw, 24px); padding: .45em .9em; }
+  #noticeBar .tickerWrap { height: clamp(24px, 5.2cqw, 40px); }
+  #noticeTrack {
+    font-size: clamp(14px, 3.6cqw, 27px);
+    text-shadow: 0 1px 6px rgba(0,0,0,.45);
+  }
+  /* 설정·유튜브 버튼은 동영상 상단 모서리에, 호버 컨트롤은 공지 호버링 위에 */
+  #gear { top: 14px; right: 14px; }
+  #ytOpenPill { top: 14px; left: 14px; }
+  #hoverBar {
+    bottom: calc(clamp(64px, 13.5cqw, 96px) + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+  }
 </style>
 </head>
 <body>
 <div id="stage">
-  <!-- 상단: 공지사항 + 뉴스 제목 묶음 (3~5줄씩 교체) -->
-  <section id="topZone" aria-label="공지와 뉴스">
-    <div class="bar" id="noticeBar">
-      <div class="label" id="noticeLabel">📢 <span class="labelText" id="noticeLabelText">스카이뷰 공지사항</span></div>
-      <div class="tickerWrap"><div class="tickerTrack" id="noticeTrack"></div></div>
+  <!-- 상단: 날짜·시간·날씨 고정 바 + 뉴스 제목 묶음 (3~5줄씩 교체) -->
+  <section id="topZone" aria-label="날짜, 시간, 날씨와 뉴스">
+    <!-- 제일 위: 날짜·시간·날씨 고정 한 줄 바 -->
+    <div id="hud" aria-label="날짜, 시간과 날씨">
+      <div class="hudPanel" id="weatherPanel" title="날씨">
+        <span class="hudLeft">
+          <span id="clockDate">--월 --일</span>
+          <span id="clockTime">--:--</span>
+        </span>
+        <span id="weatherInner">
+          <span id="wCity">서울</span>
+          <span id="wIconTemp"><span id="wTemp">--℃</span><span id="wIcon">☀️</span></span>
+          <span id="wDesc"></span>
+        </span>
+      </div>
     </div>
 
     <div class="bar" id="newsBar">
@@ -585,18 +644,10 @@
     <div id="ytFrame" title="유튜브 영상"></div>
     <video id="localVideo" muted loop playsinline preload="auto"></video>
     <div id="videoMsg"></div>
-    <!-- 날짜·시간·날씨: 동영상 상단 가장자리에 한 줄로 작게 -->
-    <div id="hud" aria-label="날짜, 시간과 날씨">
-      <div class="hudPanel" id="weatherPanel" title="날씨">
-        <span id="clockDate">--월 --일</span>
-        <span id="clockTime">--:--</span>
-        <span class="hudSep" aria-hidden="true">·</span>
-        <span id="weatherInner">
-          <span id="wCity">서울</span>
-          <span id="wIconTemp"><span id="wTemp">--℃</span><span id="wIcon">☀️</span></span>
-          <span id="wDesc"></span>
-        </span>
-      </div>
+    <!-- 공지사항: 화면 제일 밑, 동영상 하단 가장자리에 경계선 없이 떠 있는 한 줄 -->
+    <div class="bar" id="noticeBar">
+      <div class="label" id="noticeLabel">📢 <span class="labelText" id="noticeLabelText">스카이뷰 공지사항</span></div>
+      <div class="tickerWrap"><div class="tickerTrack" id="noticeTrack"></div></div>
     </div>
     <a id="ytOpenPill" href="#" target="_blank" rel="noopener">▶ 유튜브에서 보기</a>
     <button id="playOverlay" aria-label="영상 재생">
@@ -620,7 +671,7 @@
 <div id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
   <div class="panel">
     <h2 id="modalTitle">⚙ 스카이뷰 세로 디스플레이 설정</h2>
-    <p class="sub">상단에는 공지와 뉴스 제목 3~5줄이 나오고, 하단 동영상 상단 가장자리에는 날짜·시간·날씨가 한 줄로 작게 표시되는 세로 화면입니다. 재생목록, 화면 비율, 뉴스 교체 간격, 날씨 지역을 여기서 바꿀 수 있습니다. 설정과 추가한 동영상 파일은 이 기기(브라우저)에 저장되어 다음에 열 때도 그대로 재생됩니다.</p>
+    <p class="sub">제일 위에는 날짜·시간·날씨 한 줄 바가 고정되고, 그 아래 실시간 뉴스 제목 3~5줄과 동영상이 나오고, 제일 밑에는 공지사항이 한 줄로 떠 있는 세로 화면입니다. 재생목록, 화면 비율, 뉴스 교체 간격, 날씨 지역을 여기서 바꿀 수 있습니다. 설정과 추가한 동영상 파일은 이 기기(브라우저)에 저장되어 다음에 열 때도 그대로 재생됩니다.</p>
 
     <h3>🎬 재생목록 <span id="plCount" style="color:#94a3b8;font-size:14px;font-weight:600"></span></h3>
     <div class="row">
@@ -823,9 +874,11 @@
     weatherCycle: saved.weatherCycle !== false,
     weatherSec: saved.weatherSec || 8,
     playMode: saved.playMode || (saved.rotateMin ? String(saved.rotateMin) : "next"),
-    topRatio: saved.newsLayoutV3 ? (saved.topRatio || 37) : Math.min(saved.topRatio || 37, 37),
+    topRatio: saved.newsLayoutV5 ? (saved.topRatio || 37) : Math.min(saved.topRatio || 37, 37),
     newsLayoutV2: true,
     newsLayoutV3: true,
+    newsLayoutV4: true,
+    newsLayoutV5: true,
     videoFit: saved.videoFit || "cover",
     index: saved.index || 0
   };
@@ -2008,7 +2061,7 @@
       notices: DEFAULT_NOTICES.slice(), manualNews: "",
       noticeSpeed: 90, newsSpeed: 90,
       cities: DEFAULT_CITIES.slice(), weatherCycle: true, weatherSec: 8,
-      playMode: "next", topRatio: 37, newsLayoutV2: true, newsLayoutV3: true, videoFit: "cover", index: 0
+      playMode: "next", topRatio: 37, newsLayoutV2: true, newsLayoutV3: true, newsLayoutV4: true, newsLayoutV5: true, videoFit: "cover", index: 0
     };
     cityCursor = 0;
     persist(); fillSettings();
