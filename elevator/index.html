@@ -963,10 +963,10 @@
   }
 
   /* ══ 컴퓨터 세로: 뉴스 영역 높이 축소 ══
-     상단 뉴스 41% → 25%로 줄이고, 줄어든 만큼 하단 동영상이 넓어진다.
+     상단 뉴스는 33%로 잡고, 줄어든 만큼 하단 동영상이 넓어진다.
      안드로이드 TV는 기존 41%를 유지한다.
      실제 비율은 설정값(state.topRatio)이 인라인으로 덮어쓴다. */
-  #stage { --top-h: 25vh; --top-h: 25dvh; }
+  #stage { --top-h: 33vh; --top-h: 33dvh; }
   html.tv #stage { --top-h: 41vh; --top-h: 41dvh; }
 
   /* ══ 뉴스 줄간격 축소 ══
@@ -997,15 +997,63 @@
   html:not(.tv) #topZone { padding: 1.5cqw 1.8cqw 1.3cqw; }
   html:not(.tv) #newsBar { padding: 1.3cqw 1.6cqw 1cqw; }
 
-  /* ══ 뉴스 제목 한 줄 표시 (컴퓨터) ══
-     글자를 줄여 두 줄로 감기던 제목이 한 줄에 들어가게 하고,
-     그래도 긴 제목은 말줄임(…)으로 한 줄만 보여준다.
+  /* ══ 글씨 두 배 + 여백 제거 (컴퓨터 세로) ══
+     실제 세로 모니터에서 뉴스 제목(16px)이 너무 작고, 날짜·시간 바는
+     글자가 커서 시간이 잘리고, 영상 위아래 검은 여백이 컸다.
+     · 모든 주요 글자를 실시간 뉴스 제목 크기로 통일한다:
+       뉴스 제목을 두 배(최대 16px → 40px)로 키우고, 날짜·시간·날씨와
+       공지 자막도 같은 크기로 맞춘다. 제목은 최대 두 줄까지 보여준다.
+     · 날짜·시간은 절대 줄어들지 않게 고정하고, 날씨 설명만 넘치면
+       말줄임해 시간이 잘리지 않는다.
+     · 상단 영역을 33%로 잡아 커진 글자가 빈틈없이 차고, 동영상은
+       기본 '꽉 채우기'로 하단 영역을 가득 채워 검은 여백이 없다.
      번호(넘버링)는 표시하지 않는다. */
-  html:not(.tv) #newsList {
-    font-size: clamp(8px, 1.6cqw, 16px);
-    grid-auto-rows: minmax(calc(1.24em + .2cqw), 1fr);
+  html:not(.tv) #topZone { padding: 1.6cqw 1.6cqw 1.4cqw; gap: 1.4cqw; }
+  html:not(.tv) .hudPanel {
+    font-size: clamp(14px, 3.55cqw, 42px);
+    padding: 1.7cqw 2.6cqw; gap: 2cqw;
+    justify-content: space-between;
   }
-  html:not(.tv) .newsText { -webkit-line-clamp: 1; }
+  html:not(.tv) .hudLeft {
+    flex: 0 0 auto; overflow: visible; text-overflow: clip;
+    display: inline-flex; align-items: baseline; gap: .45em;
+  }
+  html:not(.tv) #clockDate { display: inline; font-size: 1em; }
+  html:not(.tv) #clockTime { font-size: 1.08em; }
+  html:not(.tv) #weatherInner {
+    flex: 0 1 auto; min-width: 0; gap: .38em;
+  }
+  html:not(.tv) #wCity { padding: .12em .42em; flex: 0 0 auto; }
+  html:not(.tv) #wIconTemp { flex: 0 0 auto; }
+  html:not(.tv) #wDesc {
+    display: inline; min-width: 0; max-width: 4.4em;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  html:not(.tv) #newsBar { padding: 1.6cqw 1.8cqw 1.2cqw; gap: .8cqw; }
+  html:not(.tv) .label {
+    font-size: clamp(13px, 3.1cqw, 36px); padding: .38em .8em; line-height: 1.25;
+  }
+  html:not(.tv) .newsHead { padding-bottom: .8cqw; }
+  html:not(.tv) #newsDots .pageInfo { font-size: clamp(13px, 2.6cqw, 30px); }
+  html:not(.tv) #newsList {
+    font-size: clamp(13px, min(3.4cqw, calc((var(--top-h) - 22cqw) / 10.4)), 40px);
+    grid-auto-rows: 1fr; margin-top: .4cqw;
+  }
+  html:not(.tv) #newsList li {
+    gap: 1.6cqw; padding: .3cqw 0; overflow: hidden; align-items: center;
+  }
+  html:not(.tv) .newsText {
+    -webkit-line-clamp: 2; line-height: 1.3; font-weight: 650;
+  }
+  html:not(.tv) .newsCat { font-size: .55em; padding: .45em .28em; }
+  html:not(.tv) #noticeBar {
+    gap: 2cqw; padding: 1.4cqw 2.4cqw 1.4cqw 1.4cqw;
+    left: clamp(8px, 1.6cqw, 24px); right: clamp(8px, 1.6cqw, 24px);
+  }
+  html:not(.tv) #noticeBar .label {
+    font-size: clamp(13px, 3cqw, 34px); padding: .42em .85em;
+  }
+  html:not(.tv) #noticeTrack { font-size: clamp(14px, 3.55cqw, 42px); }
 </style>
 </head>
 <body>
@@ -1117,15 +1165,15 @@
     <div class="speedRow">
       <div class="speedHead"><span class="speedName">상단 뉴스 영역 크기</span><span class="speedVal" id="ratioVal"></span></div>
       <input type="range" id="ratioRange" min="25" max="48" step="1" aria-label="상단 뉴스 영역 비율">
-      <div class="speedTicks"><span>동영상 크게</span><span id="ratioDefaultTick">기본 25 : 75</span><span>뉴스 크게</span></div>
+      <div class="speedTicks"><span>동영상 크게</span><span id="ratioDefaultTick">기본 33 : 67</span><span>뉴스 크게</span></div>
     </div>
     <div class="row" style="margin-top:12px">
       <select id="videoFitSel" style="flex:1;min-width:220px;width:auto" aria-label="동영상 화면 맞춤">
-        <option value="fit">동영상 전체 보기 (기본 · 잘리지 않음, 재생이 가장 안정적)</option>
-        <option value="cover">동영상 꽉 채우기 (하단 영역을 가득 채움, 좌우 잘림 · TV에서 재생이 안 될 수 있음)</option>
+        <option value="fit">동영상 전체 보기 (잘리지 않음, 재생이 가장 안정적 · 안드로이드 TV 기본)</option>
+        <option value="cover">동영상 꽉 채우기 (컴퓨터 기본 · 하단 영역을 가득 채워 검은 여백 없음, 좌우 잘림)</option>
       </select>
     </div>
-    <p class="hint">비율과 맞춤 방식을 바꾸면 화면에 바로 반영됩니다. 안드로이드 TV에서는 영상이 화면 안에 완전히 보이는 <b>전체 보기</b>를 권장합니다. 꽉 채우기는 프레임이 화면 밖으로 잘려 나가 일부 TV에서 유튜브 재생이 막힐 수 있습니다.</p>
+    <p class="hint">비율과 맞춤 방식을 바꾸면 화면에 바로 반영됩니다. 컴퓨터 세로 화면에서는 검은 여백 없이 <b>꽉 채우기</b>가 기본입니다. 안드로이드 TV에서는 영상이 화면 안에 완전히 보이는 <b>전체 보기</b>를 권장합니다. 꽉 채우기는 프레임이 화면 밖으로 잘려 나가 일부 TV에서 유튜브 재생이 막힐 수 있습니다.</p>
 
     <h3>⏩ 뉴스 교체 간격 · 공지 자막 속도</h3>
     <div class="speedRow">
@@ -1413,22 +1461,27 @@
     weatherCycle: saved.weatherCycle !== false,
     weatherSec: saved.weatherSec || 8,
     playMode: saved.playMode || (saved.rotateMin ? String(saved.rotateMin) : "next"),
-    /* 컴퓨터 세로에서는 뉴스 영역이 상하로 너무 커서 기본 비율을
-       41%에서 25%로(약 1/3 이상) 줄인다 (한 번만 강제, 이후 설정 유지).
+    /* 컴퓨터 세로에서는 글씨를 두 배로 키운 새 배치에 맞춰 상단 비율을
+       33%로 한 번만 강제한다 (이후 설정에서 바꾸면 그 값이 유지된다).
        안드로이드 TV는 기존 41% 기본값을 유지한다. */
     topRatio: isTV
       ? (saved.newsLayoutV6 ? (saved.topRatio || 41) : Math.max(saved.topRatio || 41, 41))
-      : (saved.newsLayoutV7 ? (saved.topRatio || 25) : Math.min(saved.topRatio || 25, 25)),
+      : (saved.newsLayoutV8 ? (saved.topRatio || 33) : 33),
     newsLayoutV2: true,
     newsLayoutV3: true,
     newsLayoutV4: true,
     newsLayoutV5: true,
     newsLayoutV6: true,
     newsLayoutV7: isTV ? !!saved.newsLayoutV7 : true,
-    /* 기본은 '전체 보기': 프레임이 영역 안에 완전히 보여야
-       안드로이드 TV에서 유튜브 자동재생이 안정적이다 (한 번만 강제) */
-    videoFit: saved.videoFitV2 ? (saved.videoFit || "fit") : "fit",
+    newsLayoutV8: isTV ? !!saved.newsLayoutV8 : true,
+    /* 컴퓨터는 검은 여백 없이 '꽉 채우기'가 기본이다 (한 번만 강제,
+       이후 설정 유지). 안드로이드 TV는 프레임이 영역 안에 완전히
+       보여야 유튜브 자동재생이 안정적이라 '전체 보기'를 유지한다. */
+    videoFit: isTV
+      ? (saved.videoFitV2 ? (saved.videoFit || "fit") : "fit")
+      : (saved.videoFitV3 ? (saved.videoFit || "cover") : "cover"),
     videoFitV2: true,
+    videoFitV3: isTV ? !!saved.videoFitV3 : true,
     /* 화질 상한 기본값: 안드로이드 TV는 480p(버퍼링 최소), 컴퓨터는 720p */
     ytQuality: saved.ytQuality || (isTV ? "large" : "hd720"),
     tvLiteV1: !!saved.tvLiteV1,
@@ -2131,8 +2184,8 @@
   }
   function newsIntervalSec() { return newsIntervalSecFor(state.newsSpeed); }
   function newsPerPage() {
-    /* 뉴스는 컴퓨터 4줄·TV 5줄. 상단 비율 기본 25%(컴퓨터)·41%(TV)와
-       줄인 글씨·좁힌 줄간격으로 행 높이가 두 줄 글자보다 크게
+    /* 뉴스는 컴퓨터 4줄·TV 5줄. 상단 비율 기본 33%(컴퓨터)·41%(TV)와
+       두 배로 키운 글씨로 행 높이가 두 줄 글자보다 크게
        유지되어 겹치지 않는다. */
     return isTV ? 5 : 4;
   }
@@ -2691,13 +2744,13 @@
 
   /* ── 설정: 화면 비율 · 동영상 맞춤 ── */
   function applyRatio() {
-    var r = Math.min(48, Math.max(25, Number(state.topRatio) || (isTV ? 41 : 25)));
+    var r = Math.min(48, Math.max(25, Number(state.topRatio) || (isTV ? 41 : 33)));
     state.topRatio = r;
     var vhUnit = (window.CSS && CSS.supports && CSS.supports("height", "1dvh")) ? "dvh" : "vh";
     $("stage").style.setProperty("--top-h", r + vhUnit);
     $("ratioRange").value = r;
     $("ratioVal").textContent = "상단 뉴스 " + r + "% · 하단 동영상 " + (100 - r) + "%";
-    $("ratioDefaultTick").textContent = isTV ? "기본 41 : 59" : "기본 25 : 75";
+    $("ratioDefaultTick").textContent = isTV ? "기본 41 : 59" : "기본 33 : 67";
     requestAnimationFrame(refreshNewsLayout);
   }
   function applyVideoFit() {
@@ -2705,7 +2758,7 @@
     $("videoFitSel").value = state.videoFit;
   }
   $("ratioRange").addEventListener("input", function () {
-    state.topRatio = Number(this.value) || (isTV ? 41 : 25);
+    state.topRatio = Number(this.value) || (isTV ? 41 : 33);
     persist(); applyRatio();
   });
   $("videoFitSel").addEventListener("change", function () {
@@ -2906,7 +2959,7 @@
       notices: DEFAULT_NOTICES.slice(), manualNews: "", newsCats: DEFAULT_NEWS_CATS.slice(),
       noticeSpeed: 90, newsSpeed: 90,
       cities: DEFAULT_CITIES.slice(), weatherCycle: true, weatherSec: 8,
-      playMode: "next", topRatio: isTV ? 41 : 25, newsLayoutV2: true, newsLayoutV3: true, newsLayoutV4: true, newsLayoutV5: true, newsLayoutV6: true, newsLayoutV7: !isTV, videoFit: "fit", videoFitV2: true, ytQuality: isTV ? "large" : "hd720", tvLiteV1: isTV, tvLiteV2: isTV, index: 0
+      playMode: "next", topRatio: isTV ? 41 : 33, newsLayoutV2: true, newsLayoutV3: true, newsLayoutV4: true, newsLayoutV5: true, newsLayoutV6: true, newsLayoutV7: !isTV, newsLayoutV8: !isTV, videoFit: isTV ? "fit" : "cover", videoFitV2: true, videoFitV3: !isTV, ytQuality: isTV ? "large" : "hd720", tvLiteV1: isTV, tvLiteV2: isTV, index: 0
     };
     cityCursor = 0;
     persist(); fillSettings();
