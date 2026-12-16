@@ -184,9 +184,12 @@
     background: rgba(10,15,26,.55); color: #fff; font-size: 22px; line-height: 1;
     -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
     box-shadow: 0 8px 24px rgba(0,0,0,.35);
-    opacity: .45; transition: opacity .25s ease, background .2s ease;
+    opacity: 0; pointer-events: none; transform: scale(.9);
+    transition: opacity .25s ease, background .2s ease, transform .25s ease;
   }
-  body.show-ui #gear, #gear:hover, #gear:focus-visible { opacity: 1; }
+  body.show-ui #gear { opacity: 1; pointer-events: auto; transform: scale(1); }
+  body.show-ui #gear:focus { transform: scale(1.12); }
+  #gear:focus-visible { opacity: 1; }
   #gear:hover, #gear:focus-visible { background: #d97706; outline: none; }
 
   /* ── 설정 모달 ── */
@@ -1583,18 +1586,35 @@
 
   /* ── 컨트롤 ── */
   var uiTimer = null;
+  var uiHover = false;      /* 마우스가 설정 버튼/호버 컨트롤 위에 있는가 */
   var lastKeyNav = false;   /* 마지막 조작이 리모컨/키보드였는가 */
+  function hideUi() {
+    if (uiTimer) { clearTimeout(uiTimer); uiTimer = null; }
+    document.body.classList.remove("show-ui");
+    var a = document.activeElement;
+    if (a && (a.id === "gear" || (a.closest && a.closest("#hoverBar")))) a.blur();
+  }
+  /* 설정 버튼과 호버 컨트롤은 몇 초 뒤 자동으로 사라지고,
+     마우스 이동·터치·리모컨 방향키를 누르면 다시 나타난다.
+     마우스가 컨트롤 위에 머무는 동안에는 사라지지 않는다. */
   function showUi(ms) {
     document.body.classList.add("show-ui");
     if (uiTimer) clearTimeout(uiTimer);
     uiTimer = setTimeout(function () {
-      document.body.classList.remove("show-ui");
-      var a = document.activeElement;
-      if (a && (a.id === "gear" || (a.closest && a.closest("#hoverBar")))) a.blur();
+      if (uiHover) { showUi(1000); return; }
+      hideUi();
     }, ms || 4000);
   }
-  ["mousemove", "touchstart", "click"].forEach(function (ev) {
+  document.addEventListener("mousemove", function (e) {
+    uiHover = !!(e.target && e.target.closest && e.target.closest("#gear, #hoverBar"));
+    showUi();
+  }, { passive: true });
+  ["touchstart", "click"].forEach(function (ev) {
     document.addEventListener(ev, function () { showUi(); }, { passive: true });
+  });
+  [$("gear"), $("hoverBar")].forEach(function (el) {
+    el.addEventListener("mouseenter", function () { uiHover = true; showUi(); });
+    el.addEventListener("mouseleave", function () { uiHover = false; showUi(); });
   });
   document.addEventListener("mousedown", function () { lastKeyNav = false; }, { passive: true });
   document.addEventListener("touchstart", function () { lastKeyNav = false; }, { passive: true });
@@ -2026,9 +2046,10 @@
       e.preventDefault();
       lastKeyNav = true;
       if (modalOpen) closeModal();
-      else { document.body.classList.remove("show-ui"); if (a && a.blur) a.blur(); }
+      else { uiHover = false; hideUi(); }
       return;
     }
+    if (key === "Tab" && !modalOpen) showUi(12000);
     /* 미디어 키 */
     if (key === "MediaTrackNext") { errorStreak = 0; playIndex(state.index + 1); return; }
     if (key === "MediaTrackPrevious") { errorStreak = 0; playIndex(state.index - 1); return; }
