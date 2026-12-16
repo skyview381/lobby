@@ -377,6 +377,9 @@
   @container (max-width: 560px) {
     #nowPlaying { display: none; }
     .ctlBtn { padding: 0 11px; font-size: 14px; }
+    /* 폰에는 호버가 없으니 컨트롤을 옅게라도 항상 눌를 수 있게 둔다 */
+    #hoverBar { opacity: .38; pointer-events: auto; }
+    body.show-ui #hoverBar { opacity: 1; }
   }
 
   /* ══ 호버링 시계·날씨 + 뉴스 제목 묶음 (3~5줄) ══
@@ -537,6 +540,27 @@
     line-height: 1.34; font-weight: 600; color: #f1f5f9;
     word-break: keep-all; overflow-wrap: break-word;
   }
+  /* 뉴스 분야 칩 */
+  .newsCat {
+    flex: 0 0 auto; white-space: nowrap;
+    font-size: .6em; font-weight: 800; line-height: 1.25;
+    padding: .3em .68em; border-radius: 999px;
+    color: #bae6fd; background: rgba(56,189,248,.16);
+  }
+  .newsCat[data-cat="politics"] { color: #fecdd3; background: rgba(244,63,94,.18); }
+  .newsCat[data-cat="economy"]  { color: #fde68a; background: rgba(245,158,11,.18); }
+  .newsCat[data-cat="society"]  { color: #99f6e4; background: rgba(20,184,166,.18); }
+  .newsCat[data-cat="world"]    { color: #ddd6fe; background: rgba(139,92,246,.20); }
+  .newsCat[data-cat="culture"]  { color: #fbcfe8; background: rgba(236,72,153,.18); }
+  .newsCat[data-cat="sports"]   { color: #bbf7d0; background: rgba(34,197,94,.18); }
+  .newsCat[data-cat="tech"]     { color: #a5f3fc; background: rgba(6,182,212,.18); }
+  .newsCat[data-cat="health"]   { color: #d9f99d; background: rgba(132,204,22,.18); }
+  .newsCat[data-cat="manual"]   { color: #fde9a8; background: rgba(234,179,8,.20); }
+  #newsDots .pageInfo {
+    width: auto; height: auto; background: none; border-radius: 0;
+    color: #bae6fd; font-weight: 800; font-variant-numeric: tabular-nums;
+    font-size: clamp(12px, 2.8cqw, 20px); white-space: nowrap;
+  }
   /* 하단 동영상은 검은 배경으로 꽉 차게 */
   #videoZone { background: #000; }
   /* 시간·날씨 한 줄 바는 조금 더 투명하고 작게 */
@@ -695,7 +719,7 @@
         <option value="30">30분마다 다음 영상</option>
       </select>
       <button class="btn ghost" id="plRestart">처음부터 재생</button>
-      <button class="btn ghost" id="ytPreset">추천 풍경 영상으로 되돌리기</button>
+      <button class="btn ghost" id="ytPreset">기본 재생목록(45개)으로 되돌리기</button>
     </div>
     <details style="margin-top:12px">
       <summary style="cursor:pointer;color:#cbd5e1;font-weight:700;font-size:15px">유튜브 주소 여러 개 한 번에 추가</summary>
@@ -744,6 +768,15 @@
     <div id="speedPreview" aria-hidden="true"><span id="speedPreviewInner">📰 뉴스 제목 3~5줄씩 · 10초마다 다음 묶음으로 교체됩니다</span></div>
     <p class="hint">뉴스는 제목 3~5줄이 한 번에 보이고, 위 간격마다 다음 묶음으로 바뀝니다. 공지 자막 속도와 함께 슬라이더를 움직이는 즉시 반영됩니다.</p>
 
+    <h3>🗂 뉴스 분야</h3>
+    <div class="cities" id="newsCatBox"></div>
+    <div class="row" style="margin-top:12px">
+      <button class="btn ghost" id="newsCatAll">모든 분야</button>
+      <button class="btn ghost" id="newsCatTopOnly">종합만</button>
+      <span class="hint" id="newsCatStatus" style="margin-top:0;align-self:center"></span>
+    </div>
+    <p class="hint">고른 분야마다 여러 언론사 RSS(구글 뉴스·뉴시스·연합뉴스)를 함께 받아 중복 제목을 지우고 분야별로 섞어 보여줍니다. 분야를 바꾸면 뉴스를 바로 다시 받아옵니다.</p>
+
     <h3>🌤 날씨 표시 지역</h3>
     <div class="cities" id="cityBox"></div>
     <div class="row" style="margin-top:12px">
@@ -786,14 +819,53 @@
     });
   }
 
-  /* 임베드 허용이 확인된 기본 풍경 영상 */
+  /* 사용자가 준 재생목록(PLXh2G4U7b4X0)의 영상 45개, 중복 2개 제외 */
   var DEFAULT_YOUTUBE = [
-    "https://youtu.be/VRwzDg8SpBs",
-    "https://youtu.be/n9LgeoJE4EI",
-    "https://youtu.be/VGkoaHyVUdg",
-    "https://youtu.be/9heVLE7GOsE",
-    "https://youtu.be/-oUp369s10g",
-    "https://youtu.be/sZKzw0s8O9o"
+    { id: "MCKBkI6Zb48", name: "Comoros 4K - Scenic Relaxation Film With Calming Music" },
+    { id: "ZjY7wdTAAdU", name: "Serbia 4K - Scenic Relaxation Film With Calming Music" },
+    { id: "x09dYxU1I40", name: "India 4K - Scenic Relaxation Film With Traditional Music" },
+    { id: "ExdmpFFpw6I", name: "Bosnia & Herzegovina 4K - Scenic Relaxation Film With Calming Music" },
+    { id: "EhWh84Yb87A", name: "São Tomé and Príncipe 4K - Scenic Relaxation Film with Calming Music" },
+    { id: "2wU04Q3BUEE", name: "Austria 4K - Scenic Relaxation Film With Inspiring Music" },
+    { id: "Ak0NqU7WnsU", name: "Syria 4K - Scenic Relaxation Film With Calming Music" },
+    { id: "7N-lb4asZfM", name: "Cyprus 4K - Scenic Relaxation Film With Calming Music" },
+    { id: "R6o0ao1pIEE", name: "Montenegro 4K - Scenic Relaxation Film With Calming Music" },
+    { id: "e1USo9WZYnk", name: "Cape Verde 4K - Scenic Relaxation Film With Calming Music" },
+    { id: "zayJtCiTywk", name: "Armenia 4K - Scenic Relaxation Film With Calming Music" },
+    { id: "gUyjUbCgjc8", name: "Seychelles 4K - Scenic Relaxation Film With Calming Music" },
+    { id: "FYvE92sQM-I", name: "Somalia 4K - Scenic Relaxation Film With Calming Music" },
+    { id: "lzdx8maURCU", name: "Iraq 4K - Scenic Relaxation Film With Calming Music" },
+    { id: "GYRUvjpaN5E", name: "Earth 4K - Featuring Every Country In The World" },
+    { id: "LMvwDEJVtAQ", name: "Malaysia 4K - Scenic Relaxation Film With Calming Music" },
+    { id: "i4DddOg0FnY", name: "Azerbaijan 4K - Scenic Relaxation Film With Calming Music" },
+    { id: "tlHCA9wMLIE", name: "Newfoundland 4K - Scenic Relaxation Film With Calming Music" },
+    { id: "ogpw_9oJl58", name: "Bolivia 4K - Scenic Relaxation Film With Calming Music" },
+    { id: "ztkeZhoJfB8", name: "Afghanistan 4K - Scenic Relaxation Film With Inspiring Music" },
+    { id: "BzE4Tu5oWBw", name: "Iran 4K - Scenic Relaxation Film with Calming Music" },
+    { id: "imECMymNsjQ", name: "South Korea 4K - Scenic Relaxation Film With Calming Music" },
+    { id: "pmk5TLuklB4", name: "Albania 4K - Scenic Relaxation Film With Calming Music" },
+    { id: "FM38ZmsMXU0", name: "The Philippines 4K   Scenic Relaxation Film With Calming Music" },
+    { id: "jGpIL5Cq0FA", name: "Malta 4K - Scenic Relaxation Film With Calming Music" },
+    { id: "xNpJdqLb9wY", name: "Tuscany 4K - Scenic Relaxation Film With Calming Music" },
+    { id: "_Om1TGeHCKk", name: "Norway 4K - Cinematic FPV Film With Inspiring Music & Wingsuit Flying" },
+    { id: "_K-Gtb_ywfg", name: "Venezuela 4K - Scenic Relaxation Film With Calming Music" },
+    { id: "VukLV0AoeFA", name: "Magical Madeira - 4K Cinematic FPV Relaxation Film" },
+    { id: "TIBx3w3loMY", name: "Sardinia 4K - Scenic Relaxation FPV Film With Calming Music" },
+    { id: "xl4c2yAVAd4", name: "Faroe Islands 4K - Cinematic FPV Relaxation Film" },
+    { id: "LQuLAbG62vY", name: "Switzerland 4K - Cinematic FPV Relaxation Film with Calming Music" },
+    { id: "RSRKFAmfqnI", name: "Greece 4K - Scenic Relaxation Film With Calming Music" },
+    { id: "gGCwgCe3WtQ", name: "Scotland 4K - Scenic Relaxation Film With Celtic Music" },
+    { id: "Bdh_hF08U9o", name: "Iceland 4K - Scenic Relaxation Film With Calming Music" },
+    { id: "BTMjD7_evjE", name: "The Alps 4K - Scenic Relaxation Film With Calming Music" },
+    { id: "ycDLfQ1Cv_Y", name: "Ireland 4K - Scenic Relaxation Film With Calming Music" },
+    { id: "6K0sajMdAnk", name: "Germany 4K - Scenic Relaxation Film With Inspiring Music" },
+    { id: "HhjxBB0bFg8", name: "Italy & Tropical House Mix - 4K Scenic Film With EDM Music" },
+    { id: "YGAsG6_JgAI", name: "Spain 4K - Scenic Relaxation Film With Calming Music" },
+    { id: "oHdecbMrcbI", name: "Austria 4K - Scenic Relaxation Film With Calming Music" },
+    { id: "CEV7j6F0GWI", name: "Sardinia + Tropical House - 4K Scenic Film With EDM Music" },
+    { id: "-Yej9cDL9bc", name: "New Zealand & Deep House Mix - 4K Scenic Film With EDM Music" },
+    { id: "5IbFYj3K5K8", name: "Hawaii + Tropical House  - 4K Scenic Film with EDM Music" },
+    { id: "POnUqNWtnUk", name: "Amalfi Coast & Tropical House - 4K Scenic Film With EDM Music" },
   ];
   var DEFAULT_NOTICES = [
     "스카이뷰 로비에 오신 것을 환영합니다.",
@@ -819,7 +891,44 @@
     jeju:      { n: "제주", la: 33.4996, lo: 126.5312 }
   };
   var DEFAULT_CITIES = ["seoul", "incheon", "daejeon", "gwangju", "daegu", "busan", "jeju"];
-  var NEWS_RSS = "https://news.google.com/rss?hl=ko&gl=KR&ceid=KR:ko";
+  /* 분야별 뉴스 RSS: 분야마다 2~3개 소스(구글 뉴스·뉴시스·연합뉴스)를 함께 받아
+     중복을 지우고 섞는다. 뉴시스는 CORS가 열려 있어 직접 받고(direct),
+     나머지는 rss2json 변환을 거치며(proxy), 실패하면 다른 경로로 재시도한다. */
+  function googleTopic(t) {
+    return "https://news.google.com/rss/headlines/section/topic/" + t + "?hl=ko&gl=KR&ceid=KR:ko";
+  }
+  var NEWS_CATS = [
+    { key: "top",      label: "종합",      feeds: [
+      ["https://news.google.com/rss?hl=ko&gl=KR&ceid=KR:ko", "proxy"],
+      ["https://www.newsis.com/RSS/sokbo.xml", "direct"] ] },
+    { key: "politics", label: "정치",      feeds: [
+      ["https://www.newsis.com/RSS/politics.xml", "direct"],
+      ["https://www.yna.co.kr/rss/politics.xml", "proxy"] ] },
+    { key: "economy",  label: "경제",      feeds: [
+      ["https://www.newsis.com/RSS/economy.xml", "direct"],
+      ["https://www.yna.co.kr/rss/economy.xml", "proxy"] ] },
+    { key: "society",  label: "사회",      feeds: [
+      ["https://www.newsis.com/RSS/society.xml", "direct"],
+      ["https://www.yna.co.kr/rss/society.xml", "proxy"] ] },
+    { key: "world",    label: "국제",      feeds: [
+      ["https://www.newsis.com/RSS/international.xml", "direct"],
+      [googleTopic("WORLD"), "proxy"] ] },
+    { key: "culture",  label: "문화·연예", feeds: [
+      ["https://www.newsis.com/RSS/culture.xml", "direct"],
+      ["https://www.newsis.com/RSS/entertainment.xml", "direct"],
+      [googleTopic("ENTERTAINMENT"), "proxy"] ] },
+    { key: "sports",   label: "스포츠",    feeds: [
+      ["https://www.newsis.com/RSS/sports.xml", "direct"],
+      [googleTopic("SPORTS"), "proxy"] ] },
+    { key: "tech",     label: "IT·과학",   feeds: [
+      ["https://www.newsis.com/RSS/health.xml", "direct"],
+      [googleTopic("TECHNOLOGY"), "proxy"],
+      [googleTopic("SCIENCE"), "proxy"] ] },
+    { key: "health",   label: "건강",      feeds: [
+      [googleTopic("HEALTH"), "proxy"],
+      ["https://www.yna.co.kr/rss/health.xml", "proxy"] ] }
+  ];
+  var DEFAULT_NEWS_CATS = NEWS_CATS.map(function (c) { return c.key; });
 
   /* 만든 시점(2026-12-16 12:07 KST)에 실제로 받아온 뉴스·날씨.
      외부 수신이 막힌 환경에서도 빈 화면 대신 이 값을 먼저 보여주고,
@@ -852,11 +961,23 @@
   var opaqueOrigin = (window.origin === "null");
 
   /* ── 상태 (이 기기에 저장) ── */
-  var KEY = "skyview_portrait_display_v1";
-  function load() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }
+  var KEY = "skyview_portrait_display_v2";
+  var OLD_KEY = "skyview_portrait_display_v1";
+  function load() {
+    try {
+      var cur = JSON.parse(localStorage.getItem(KEY));
+      if (cur) return cur;
+      /* 기본 재생목록이 바뀌어 버전을 올렸다. 옛 설정은 재생목록만 빼고 이어받는다. */
+      var old = JSON.parse(localStorage.getItem(OLD_KEY)) || {};
+      delete old.playlist; delete old.youtube; delete old.index;
+      return old;
+    } catch (e) { return {}; }
+  }
   var saved = load();
   function defaultPlaylist() {
-    return DEFAULT_YOUTUBE.map(function (u) { return { type: "yt", url: u }; });
+    return DEFAULT_YOUTUBE.map(function (v) {
+      return { type: "yt", url: "https://youtu.be/" + v.id, name: v.name };
+    });
   }
   var initialPlaylist;
   if (saved.playlist && saved.playlist.length) initialPlaylist = saved.playlist;
@@ -868,6 +989,12 @@
     playlist: initialPlaylist,
     notices: (saved.notices && saved.notices.length) ? saved.notices : DEFAULT_NOTICES.slice(),
     manualNews: saved.manualNews || "",
+    newsCats: (function () {
+      var picked = (saved.newsCats || []).filter(function (k) {
+        return DEFAULT_NEWS_CATS.indexOf(k) !== -1;
+      });
+      return picked.length ? picked : DEFAULT_NEWS_CATS.slice();
+    })(),
     noticeSpeed: saved.noticeSpeed || saved.speed || 90,
     newsSpeed: saved.newsSpeed || saved.speed || 90,
     cities: (saved.cities && saved.cities.length) ? saved.cities : DEFAULT_CITIES.slice(),
@@ -923,7 +1050,8 @@
   }
   function itemLabel(item) {
     if (!item) return "";
-    if (item.type === "file") return item.name || "동영상 파일";
+    if (item.name) return item.name;
+    if (item.type === "file") return "동영상 파일";
     return "유튜브 " + (parseYtId(item.url) || item.url);
   }
   var muted = true;
@@ -1457,8 +1585,11 @@
   }
 
   /* ── 뉴스 ── */
-  var liveHeadlines = BAKED_NEWS.slice();
+  var liveHeadlines = BAKED_NEWS.map(function (t) {
+    return { t: t, cat: "top", label: "종합" };
+  });
   var newsLive = false;
+  var newsSourceInfo = "";
   /* 뉴스 제목 묶음: 화면 높이에 맞춰 3~5줄을 한 번에 보여주고,
      설정한 간격마다 다음 묶음으로 교체한다. */
   var newsItems = [];
@@ -1479,7 +1610,8 @@
   }
   function renderNewsPage() {
     var list = $("newsList");
-    var items = newsItems.length ? newsItems : ["최신 실시간 뉴스를 불러오는 중입니다…"];
+    var items = newsItems.length ? newsItems
+      : [{ t: "최신 실시간 뉴스를 불러오는 중입니다…", cat: "top", label: "종합" }];
     var per = Math.min(newsPerPage(), items.length);
     var pages = Math.max(1, Math.ceil(items.length / per));
     newsPage = ((newsPage % pages) + pages) % pages;
@@ -1488,13 +1620,21 @@
     for (var i = 0; i < per; i++) {
       var idx = (start + i) % items.length;
       html += '<li><span class="newsRank">' + (idx + 1) + '</span>' +
-        '<span class="newsText">' + esc(items[idx]) + "</span></li>";
+        '<span class="newsCat" data-cat="' + esc(items[idx].cat || "top") + '">' +
+          esc(items[idx].label || "종합") + "</span>" +
+        '<span class="newsText">' + esc(items[idx].t) + "</span></li>";
     }
     list.innerHTML = html;
-    var dots = "";
-    for (var d = 0; d < pages; d++)
-      dots += '<span class="' + (d === newsPage ? "on" : "") + '"></span>';
-    $("newsDots").innerHTML = pages > 1 ? dots : "";
+    if (pages <= 1) { $("newsDots").innerHTML = ""; }
+    else if (pages <= 10) {
+      var dots = "";
+      for (var d = 0; d < pages; d++)
+        dots += '<span class="' + (d === newsPage ? "on" : "") + '"></span>';
+      $("newsDots").innerHTML = dots;
+    } else {
+      $("newsDots").innerHTML =
+        '<span class="pageInfo">' + (newsPage + 1) + " / " + pages + "</span>";
+    }
   }
   function refreshNewsLayout() { renderNewsPage(); }
   function advanceNews() {
@@ -1522,7 +1662,9 @@
     newsResizeTimer = setTimeout(refreshNewsLayout, 150);
   });
   function renderNews() {
-    var manual = state.manualNews.split("\n").map(function (s) { return s.trim(); }).filter(Boolean);
+    var manual = state.manualNews.split("\n").map(function (s) { return s.trim(); })
+      .filter(Boolean)
+      .map(function (t) { return { t: t, cat: "manual", label: "안내" }; });
     newsItems = manual.concat(liveHeadlines);
     $("newsLabelText").textContent = "실시간 뉴스";
     newsPage = 0;
@@ -1556,55 +1698,147 @@
   function titlesFromRss2Json(j) {
     if (!j || !j.items || !j.items.length) throw new Error("empty");
     var titles = j.items.slice(0, 20).map(function (it) { return it.title; }).filter(Boolean);
-    if (titles.length < 3) throw new Error("too few");
+    if (!titles.length) throw new Error("empty");
     return titles;
   }
   function titlesFromXml(txt) {
     var titles = parseRssTitles(txt);
-    if (titles.length < 3) throw new Error("too few");
+    if (!titles.length) throw new Error("empty");
     return titles.slice(0, 20);
   }
   var newsLoading = false;
-  function loadNews() {
-    if (newsLoading) return;
-    newsLoading = true;
-    var enc = encodeURIComponent(NEWS_RSS);
-    var newsis = "https://www.newsis.com/RSS/sokbo.xml";
-    var attempts = [
-      function () {
-        return fetchWithTimeout("https://api.rss2json.com/v1/api.json?rss_url=" + enc, 8000)
-          .then(function (txt) { return titlesFromRss2Json(JSON.parse(txt)); });
-      },
-      function () {
-        return fetchWithTimeout(newsis, 8000).then(titlesFromXml);
-      },
-      function () {
-        return fetchWithTimeout("https://api.allorigins.win/get?url=" + enc, 8000)
-          .then(function (txt) {
-            var j = JSON.parse(txt);
-            if (!j.contents) throw new Error("empty");
-            return titlesFromXml(j.contents);
+  var newsReloadQueued = false;
+  var newsGen = 0;
+  function delayMs(ms) {
+    return new Promise(function (resolve) { setTimeout(resolve, ms); });
+  }
+  function cleanTitle(t) {
+    return String(t || "")
+      .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
+      .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&")
+      .replace(/\s+/g, " ").trim();
+  }
+  function titleKey(t) {
+    /* 언론사 꼬리표(- KBS 뉴스 등)와 기호를 떼어 같은 기사인지 비교 */
+    return cleanTitle(t).replace(/\s[-–—]\s[^-–—]{2,20}$/, "")
+      .toLowerCase().replace(/[^0-9a-z\u3131-\u318e\uac00-\ud7a3]/g, "");
+  }
+  function viaDirect(url) {
+    return fetchWithTimeout(url, 9000).then(titlesFromXml);
+  }
+  function viaRss2Json(url) {
+    return fetchWithTimeout(
+      "https://api.rss2json.com/v1/api.json?rss_url=" + encodeURIComponent(url), 9000)
+      .then(function (txt) { return titlesFromRss2Json(JSON.parse(txt)); });
+  }
+  function viaAllOrigins(url) {
+    return fetchWithTimeout(
+      "https://api.allorigins.win/get?url=" + encodeURIComponent(url), 8000)
+      .then(function (txt) {
+        var j = JSON.parse(txt);
+        if (!j.contents) throw new Error("empty");
+        return titlesFromXml(j.contents);
+      });
+  }
+  /* 소스 하나: 주 경로 실패 시 다른 경로로 재시도. 전부 실패하면 빈 배열.
+     rss2json은 짧은 시간에 몰리면 429를 주므로 간격을 두고 한 번 더 시도한다. */
+  function fetchFeed(feed, staggerMs) {
+    var url = feed[0], via = feed[1];
+    var chain;
+    if (via === "direct") {
+      chain = function () {
+        return viaDirect(url).catch(function () { return viaRss2Json(url); });
+      };
+    } else {
+      chain = function () {
+        return delayMs(staggerMs).then(function () { return viaRss2Json(url); })
+          .catch(function () {
+            return delayMs(2600).then(function () { return viaRss2Json(url); });
           });
-      }
-    ];
-    var settled = false, failures = 0;
-    attempts.forEach(function (fn) {
-      fn().then(function (titles) {
-        if (settled) return;
-        settled = true;
-        newsLoading = false;
-        newsLive = true;
-        liveHeadlines = titles;
-        renderNews();
-      }).catch(function () {
-        failures++;
-        if (failures >= attempts.length && !settled) {
-          newsLoading = false;
-          renderNews();
-          setTimeout(loadNews, 3 * 60000);
-        }
+      };
+    }
+    return chain()
+      .catch(function () { return viaAllOrigins(url); })
+      .then(function (titles) {
+        return titles.map(cleanTitle).filter(Boolean).slice(0, 10);
+      })
+      .catch(function () { return []; });
+  }
+  function selectedNewsCats() {
+    var cats = NEWS_CATS.filter(function (c) {
+      return state.newsCats.indexOf(c.key) !== -1;
+    });
+    return cats.length ? cats : NEWS_CATS.slice(0, 1);
+  }
+  function updateNewsCatStatus() {
+    var el = $("newsCatStatus");
+    if (el) el.textContent = newsSourceInfo;
+  }
+  function loadNews(force) {
+    if (newsLoading) { if (force) newsReloadQueued = true; return; }
+    newsLoading = true;
+    var gen = ++newsGen;
+    var cats = selectedNewsCats();
+    var jobs = [], proxyIdx = 0;
+    cats.forEach(function (cat, ci) {
+      cat.feeds.forEach(function (feed) {
+        var stagger = feed[1] === "proxy" ? (proxyIdx++) * 450 : 0;
+        jobs.push(fetchFeed(feed, stagger).then(function (titles) {
+          return { ci: ci, titles: titles };
+        }));
       });
     });
+    var results = new Array(jobs.length);
+    var doneCount = 0, finished = false;
+    function finish() {
+      if (finished || gen !== newsGen) return;
+      finished = true;
+      newsLoading = false;
+      /* 분야별로 소스 제목을 번갈아 합치고, 분야끼리도 한 줄씩 섞는다 */
+      var perCat = cats.map(function () { return []; });
+      var okSources = 0;
+      results.forEach(function (r) {
+        if (!r || !r.titles.length) return;
+        okSources++;
+        r.titles.forEach(function (t, i) {
+          perCat[r.ci].splice(Math.min(i * 2 + 1, perCat[r.ci].length), 0, t);
+        });
+      });
+      var seen = {}, merged = [], maxLen = 0;
+      perCat.forEach(function (list) { maxLen = Math.max(maxLen, list.length); });
+      for (var i = 0; i < maxLen && merged.length < 60; i++) {
+        for (var c = 0; c < cats.length && merged.length < 60; c++) {
+          var t = perCat[c][i];
+          if (!t) continue;
+          var k = titleKey(t);
+          if (!k || seen[k]) continue;
+          seen[k] = true;
+          merged.push({ t: t, cat: cats[c].key, label: cats[c].label });
+        }
+      }
+      if (merged.length >= 8) {
+        newsLive = true;
+        liveHeadlines = merged;
+        newsSourceInfo = "지금 제목 " + merged.length + "개 · 분야 " + cats.length +
+          "개 · 소스 " + okSources + "/" + jobs.length + "개 수신";
+        renderNews();
+      } else {
+        /* 대부분 실패하면 기존 제목을 유지하고 잠시 뒤 다시 시도 */
+        newsSourceInfo = "뉴스 수신이 원활하지 않아 이전 제목을 보여줍니다.";
+        renderNews();
+        setTimeout(function () { loadNews(); }, 3 * 60000);
+      }
+      updateNewsCatStatus();
+      if (newsReloadQueued) { newsReloadQueued = false; loadNews(true); }
+    }
+    jobs.forEach(function (job, ji) {
+      job.then(function (r) {
+        results[ji] = r;
+        if (++doneCount >= jobs.length) finish();
+      });
+    });
+    /* 느린 소스 하나 때문에 전체가 늦어지지 않게 10초에서 마감 */
+    setTimeout(finish, 10000);
   }
 
   /* ── 날씨 (Open-Meteo) ── */
@@ -1913,7 +2147,7 @@
     errorStreak = 0;
     playIndex(0);
     renderPlaylist();
-    setStatus("추천 풍경 영상 목록으로 되돌렸어요.");
+    setStatus("기본 재생목록 45개로 되돌렸어요.");
   });
 
   /* ── 설정: 화면 비율 · 동영상 맞춤 ── */
@@ -1976,6 +2210,53 @@
     });
   });
 
+  /* ── 설정: 뉴스 분야 ── */
+  function renderNewsCatBox() {
+    var box = $("newsCatBox");
+    box.innerHTML = "";
+    NEWS_CATS.forEach(function (cat) {
+      var label = document.createElement("label");
+      var cb = document.createElement("input");
+      cb.type = "checkbox"; cb.value = cat.key;
+      cb.checked = state.newsCats.indexOf(cat.key) !== -1;
+      cb.addEventListener("change", applyNewsCatSelection);
+      label.appendChild(cb);
+      label.appendChild(document.createTextNode(cat.label));
+      box.appendChild(label);
+    });
+    updateNewsCatStatus();
+  }
+  function applyNewsCatSelection() {
+    var checked = Array.prototype.slice.call(
+      $("newsCatBox").querySelectorAll("input:checked")).map(function (cb) { return cb.value; });
+    if (!checked.length) {
+      setStatus("뉴스 분야를 최소 하나는 선택해 주세요.", true);
+      renderNewsCatBox();
+      return;
+    }
+    state.newsCats = DEFAULT_NEWS_CATS.filter(function (k) {
+      return checked.indexOf(k) !== -1;
+    });
+    persist();
+    newsSourceInfo = "뉴스를 다시 받아오는 중…";
+    updateNewsCatStatus();
+    loadNews(true);
+  }
+  $("newsCatAll").addEventListener("click", function () {
+    state.newsCats = DEFAULT_NEWS_CATS.slice();
+    persist(); renderNewsCatBox();
+    newsSourceInfo = "뉴스를 다시 받아오는 중…";
+    updateNewsCatStatus();
+    loadNews(true);
+  });
+  $("newsCatTopOnly").addEventListener("click", function () {
+    state.newsCats = ["top"];
+    persist(); renderNewsCatBox();
+    newsSourceInfo = "뉴스를 다시 받아오는 중…";
+    updateNewsCatStatus();
+    loadNews(true);
+  });
+
   /* ── 설정: 날씨 지역 ── */
   function renderCityBox() {
     var box = $("cityBox");
@@ -2035,6 +2316,7 @@
     if (!$("weatherModeSel").value) $("weatherModeSel").value = "cycle8";
     applyRatio(); applyVideoFit();
     syncSpeedUi();
+    renderNewsCatBox();
     renderCityBox();
     renderPlaylist();
   }
@@ -2054,18 +2336,18 @@
     if (e.key === "ArrowLeft") { errorStreak = 0; playIndex(state.index - 1); }
   });
   $("resetBtn").addEventListener("click", function () {
-    try { localStorage.removeItem(KEY); } catch (e) {}
+    try { localStorage.removeItem(KEY); localStorage.removeItem(OLD_KEY); } catch (e) {}
     idbClear().catch(function () {});
     state = {
       buildingName: "스카이뷰", playlist: defaultPlaylist(),
-      notices: DEFAULT_NOTICES.slice(), manualNews: "",
+      notices: DEFAULT_NOTICES.slice(), manualNews: "", newsCats: DEFAULT_NEWS_CATS.slice(),
       noticeSpeed: 90, newsSpeed: 90,
       cities: DEFAULT_CITIES.slice(), weatherCycle: true, weatherSec: 8,
       playMode: "next", topRatio: 37, newsLayoutV2: true, newsLayoutV3: true, newsLayoutV4: true, newsLayoutV5: true, videoFit: "cover", index: 0
     };
     cityCursor = 0;
     persist(); fillSettings();
-    renderNotices(); renderNews(); loadWeather(); showWeather(false); startWeatherCycle();
+    renderNotices(); renderNews(); loadNews(true); loadWeather(); showWeather(false); startWeatherCycle();
     errorStreak = 0;
     playIndex(0);
     renderPlaylist();
