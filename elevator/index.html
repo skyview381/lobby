@@ -1083,12 +1083,31 @@
   html:not(.tv) .hudLeft { font-size: 1.16em; flex: 0 0 auto; }
   html:not(.tv) #weatherInner { flex: 0 1 auto; min-width: 0; }
   html:not(.tv) #wDesc { flex: 0 1 auto; min-width: 0; }
+
+  /* ══ 2026-12-20 배열 변경: 날짜·시간·날씨 / 공지 / 동영상 / 뉴스 ══ */
+  #topZone { flex: 0 0 auto; height: auto; }
+  #videoZone { flex: 1 1 auto; min-height: 0; }
+  #bottomZone {
+    flex: 0 0 calc(var(--top-h) * .78); min-height: 0;
+    display: flex; flex-direction: column;
+    padding: 2.2cqw 3.6cqw 2.8cqw;
+    background: linear-gradient(180deg, #040c1a 0%, #07172e 55%, #0c2c54 100%);
+    position: relative; z-index: 20;
+  }
+  #bottomZone #newsBar { flex: 1 1 0; min-height: 0; }
+  /* 공지: 동영상 위로 이동해 흐름 안에 배치 (절대 위치 해제) */
+  #topZone #noticeBar {
+    position: relative; top: auto; bottom: auto; left: auto; right: auto;
+    flex: 0 0 auto; min-height: 0;
+    border-radius: 999px;
+  }
+  html.tv #bottomZone { padding: 1.6cqw 1.8cqw 1.8cqw; }
 </style>
 </head>
 <body>
 <div id="stage">
-  <!-- 상단: 날짜·시간·날씨 고정 바 + 뉴스 제목 묶음 (3~5줄씩 교체) -->
-  <section id="topZone" aria-label="날짜, 시간, 날씨와 뉴스">
+  <!-- 상단: 날짜·시간·날씨 고정 바 + 공지사항 한 줄 -->
+  <section id="topZone" aria-label="날짜, 시간, 날씨와 공지사항">
     <!-- 제일 위: 날짜·시간·날씨 고정 한 줄 바 -->
     <div id="hud" aria-label="날짜, 시간과 날씨">
       <div class="hudPanel" id="weatherPanel" title="날씨">
@@ -1104,25 +1123,18 @@
       </div>
     </div>
 
-    <div class="bar" id="newsBar">
-      <div class="newsHead">
-        <div class="label" id="newsLabel"><span class="labelIcon">📰</span> <span class="labelText" id="newsLabelText">실시간 뉴스</span></div>
-        <div id="newsDots" aria-hidden="true"></div>
-      </div>
-      <ul id="newsList" aria-label="뉴스 제목"></ul>
-    </div>
-  </section>
-
-  <!-- 하단: 동영상 -->
-  <section id="videoZone" aria-label="동영상">
-    <div id="ytFrame" title="유튜브 영상"></div>
-    <video id="localVideo" muted loop playsinline preload="auto"></video>
-    <div id="videoMsg"></div>
-    <!-- 공지사항: 화면 제일 밑, 동영상 하단 가장자리에 경계선 없이 떠 있는 한 줄 -->
+    <!-- 공지사항: 날짜·시간·날씨 아래, 동영상 위 한 줄 -->
     <div class="bar" id="noticeBar">
       <div class="label" id="noticeLabel"><span class="labelIcon">📢</span> <span class="labelText" id="noticeLabelText">공지사항</span></div>
       <div class="tickerWrap"><div class="tickerTrack" id="noticeTrack"></div></div>
     </div>
+  </section>
+
+  <!-- 중간: 동영상 -->
+  <section id="videoZone" aria-label="동영상">
+    <div id="ytFrame" title="유튜브 영상"></div>
+    <video id="localVideo" muted loop playsinline preload="auto"></video>
+    <div id="videoMsg"></div>
     <a id="ytOpenPill" href="#" target="_blank" rel="noopener">▶ 유튜브에서 보기</a>
     <button id="playOverlay" aria-label="영상 재생">
       <span class="playCircle">▶</span>
@@ -1138,6 +1150,17 @@
       <button class="ctlBtn" id="soundBtn" title="소리 켜기/끄기">🔇 소리 켜기</button>
       <button class="ctlBtn" id="fsBtn" title="전체화면">⛶ 전체화면</button>
     </div>
+</section>
+
+  <!-- 하단: 실시간 뉴스 -->
+  <section id="bottomZone" aria-label="실시간 뉴스">
+    <div class="bar" id="newsBar">
+      <div class="newsHead">
+        <div class="label" id="newsLabel"><span class="labelIcon">📰</span> <span class="labelText" id="newsLabelText">실시간 뉴스</span></div>
+        <div id="newsDots" aria-hidden="true"></div>
+      </div>
+      <ul id="newsList" aria-label="뉴스 제목"></ul>
+    </div>
   </section>
 </div>
 
@@ -1145,7 +1168,7 @@
 <div id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
   <div class="panel">
     <h2 id="modalTitle">⚙ 스카이뷰 세로 디스플레이 설정</h2>
-    <p class="sub">제일 위에는 날짜·시간·날씨 한 줄 바가 고정되고, 그 아래 실시간 뉴스 제목과 동영상이 나오고, 제일 밑에는 공지사항 한 줄 자막이 떠 있는 세로 화면입니다. 재생목록, 화면 비율, 뉴스 교체 간격, 날씨 지역을 여기서 바꿀 수 있습니다. 설정과 추가한 동영상 파일은 이 기기(브라우저)에 저장되어 다음에 열 때도 그대로 재생됩니다.</p>
+    <p class="sub">제일 위에는 날짜·시간·날씨 한 줄 바가 고정되고, 그 아래 공지사항 한 줄, 중간에 동영상, 제일 밑에 실시간 뉴스 제목이 나오는 세로 화면입니다. 재생목록, 화면 비율, 뉴스 교체 간격, 날씨 지역을 여기서 바꿀 수 있습니다. 설정과 추가한 동영상 파일은 이 기기(브라우저)에 저장되어 다음에 열 때도 그대로 재생됩니다.</p>
 
     <h3>📺 안드로이드 TV 재생 (버퍼링 줄이기)</h3>
     <div class="row">
@@ -1192,8 +1215,8 @@
 
     <h3>📐 화면 비율 · 동영상 맞춤</h3>
     <div class="speedRow">
-      <div class="speedHead"><span class="speedName">상단 뉴스 영역 크기</span><span class="speedVal" id="ratioVal"></span></div>
-      <input type="range" id="ratioRange" min="25" max="48" step="1" aria-label="상단 뉴스 영역 비율">
+      <div class="speedHead"><span class="speedName">하단 뉴스 영역 크기</span><span class="speedVal" id="ratioVal"></span></div>
+      <input type="range" id="ratioRange" min="25" max="48" step="1" aria-label="하단 뉴스 영역 비율">
       <div class="speedTicks"><span>동영상 크게</span><span id="ratioDefaultTick">기본 33 : 67</span><span>뉴스 크게</span></div>
     </div>
     <div class="row" style="margin-top:12px">
@@ -1959,14 +1982,21 @@
       }
     }
     var stuckFor = now - ytLastAdvanceAt;
+    /* 신호는 오는데 45초 동안 재생 위치가 전혀 안 움직이면 다음 영상 */
+    if (!manualMode && state.playlist.length > 1 && (ytMsgSeen || ytPlayer) &&
+        now - ytStartedAt > 45000 && ytLastAdvanceAt <= ytStartedAt + 1000 &&
+        !advanceTimer) {
+      advanceAfterError("영상이 시작되지 않아 다음 영상으로 넘깁니다…");
+      return;
+    }
     var need = false;
-    if (ytLastState === 2 && !manualMode && now - ytStateSince > 3500) need = true;
-    else if (ytLastState === 3 && stuckFor > 20000) need = true;
+    if (ytLastState === 2 && !manualMode && now - ytStateSince > 2500) need = true;
+    else if (ytLastState === 3 && stuckFor > 10000) need = true;
     else if ((ytLastState === -1 || ytLastState === 5) &&
-             now - ytStartedAt > 15000 && stuckFor > 15000) need = true;
-    else if (ytLastState === 1 && ytTimeSeen && stuckFor > 12000) need = true;
+             now - ytStartedAt > 10000 && stuckFor > 10000) need = true;
+    else if (ytLastState === 1 && ytTimeSeen && stuckFor > 8000) need = true;
     if (!need) return;
-    if (now - ytLastRecoveryAt < 8000) return;
+    if (now - ytLastRecoveryAt < 5000) return;
     if ((ytLastState === 3 || ytLastState === 1) && downgradeQuality()) {
       ytLastRecoveryAt = now;
       ytLastAdvanceAt = now;
@@ -2005,7 +2035,7 @@
       }
     }
   }
-  setInterval(superviseYt, 2000);
+  setInterval(superviseYt, 1000);
   document.addEventListener("visibilitychange", function () {
     if (document.hidden || localMode || !ytCurrentId) return;
     ytLastAdvanceAt = Date.now();
@@ -2778,7 +2808,7 @@
     var vhUnit = (window.CSS && CSS.supports && CSS.supports("height", "1dvh")) ? "dvh" : "vh";
     $("stage").style.setProperty("--top-h", r + vhUnit);
     $("ratioRange").value = r;
-    $("ratioVal").textContent = "상단 뉴스 " + r + "% · 하단 동영상 " + (100 - r) + "%";
+    $("ratioVal").textContent = "하단 뉴스 약 " + r + "% · 동영상 나머지";
     $("ratioDefaultTick").textContent = isTV ? "기본 41 : 59" : "기본 33 : 67";
     requestAnimationFrame(refreshNewsLayout);
   }
